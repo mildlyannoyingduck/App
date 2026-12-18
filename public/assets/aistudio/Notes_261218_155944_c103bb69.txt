@@ -1,0 +1,1113 @@
+THIS WEEK — WEALTH CENTRE & VIRTUAL TYCOON ECONOMY
+Complete Feature Expansion and Implementation Specification
+You are working on my existing application, This Week, a personal academic timetable, planning and productivity application.
+I want to transform the existing XP Arena & Vault progression system into a sophisticated, fully functional Wealth Centre, introducing an employment system, virtual salary, cash balance, net worth, luxury marketplaces, vehicle dealerships, asset ownership, career progression and wealth achievements.
+This is a major feature expansion of an existing application, NOT a request to build a new application.
+You must study and understand the existing codebase before making changes. Preserve the current architecture, functionality, data structures where practical, and established design identity.
+The result should feel like a combination of a premium private banking application, a luxury dealership and a sophisticated tycoon simulator.
+All money, salaries, assets and purchases described here are fictional in-app game mechanics. Do not introduce real-money transactions, payment gateways, gambling, cryptocurrency purchases or actual financial trading.
+
+───
+
+1. MOST IMPORTANT REQUIREMENT — PRESERVE THE EXISTING STUDY APPLICATION
+The application currently has five main study pages:
+1. Home / Day
+2. Timetable
+3. Planner
+4. Missed
+5. Papers
+Do not redesign these pages or introduce financial dashboards, salary cards, cash widgets, net-worth panels, financial charts or marketplace elements into them.
+Their existing functionality must remain intact.
+This includes:
+Home / Day
+• Today's session deck.
+• Study timetable.
+• Daily streak.
+• Self-study progress.
+• Quick Add.
+• Session completion.
+• Live focus timer.
+• Session checklists.
+• Subtasks.
+• Study soundscapes.
+• Session editing, splitting and cutting.
+• Daily study goals.
+Timetable
+• Seven-day calendar.
+• Monday–Sunday layout.
+• Hourly time slots.
+• Overnight sessions crossing midnight.
+• Travel buffers.
+• Break intervals.
+• Friday A/L Week toggle.
+• Bio-Week and Chem-Only-Week schedules.
+• Smart Slot Picker.
+• Drag-and-drop scheduling.
+• Weekly schedule management.
+Planner
+• Study series.
+• Multi-day study sprints.
+• Homework pipelines.
+• Revision loops.
+• R1, R2 and R3 recall cadences.
+• Syllabus unit trackers.
+• Task priorities and deadlines.
+Missed
+• Missed recordings.
+• Uncompleted homework.
+• Backlog filters.
+• Cover Series.
+• Three-session recovery pipeline.
+• Bounce-Back Recovery Wizard.
+Papers
+• Past paper logbook.
+• Part I and Part II scores.
+• Combined percentages.
+• Grade calculations.
+• Review status.
+• Mistake auditing.
+• Weak syllabus unit identification.
+All these systems must continue working exactly as they currently do.
+The only major navigation change
+The existing top-bar XP Arena & Vault button must be converted into:
+WEALTH CENTRE
+This button opens an entirely separate Wealth Centre experience.
+The Wealth Centre will contain all financial information, employment information, purchases, assets, collections, wealth progression and related systems.
+Do not scatter its functionality throughout the study application.
+Keep the top bar clean. Do not add extra financial widgets to the five study pages.
+
+───
+
+2. THE NEW FINANCIAL SYSTEM
+Replace the existing XP and Crystals economy with a virtual money and net-worth economy.
+The central objective is to make studying and completing academic responsibilities feel like working a job, receiving payment and gradually building a personal virtual fortune.
+The user earns virtual money through productive academic activities.
+They can spend that money on virtual assets, vehicles, luxury goods, properties, upgrades and abilities.
+Core financial definitions
+Liquid Cash
+The money currently available to spend.
+Total Asset Value
+The combined current valuation of everything owned.
+Net Worth
+Net Worth = Liquid Cash + Total Asset Value + Reserved Endowment.
+Reserved Endowment represents permanently accumulated wealth that has been transferred into the Sovereign Reserve system.
+Do not count the same asset or balance twice.
+Purchasing an asset transfers value from liquid cash into asset value.
+Purchasing a consumable or paying an expense permanently reduces net worth.
+Selling an asset transfers its sale proceeds back into liquid cash, accounting for any difference between its original purchase price and sale price.
+All transactions must be recorded.
+
+───
+
+3. CURRENCY SYSTEM — USD AND LKR
+The Wealth Centre must support two currencies:
+• USD ($)
+• Sri Lankan Rupees (LKR / Rs.)
+The user must be able to switch between them throughout the Wealth Centre.
+Provide three display modes:
+1. USD only.
+2. LKR only.
+3. Dual currency.
+Dual currency example
+Net Worth
+$1,420,850
+Rs. 471,000,000
+The numbers above are illustrative, not an actual balance or exchange-rate quotation.
+Currency architecture
+Use one canonical underlying currency for all financial calculations. Prefer USD as the internal reference currency.
+LKR should be a converted display representation.
+Never maintain two independently changing balances for the same account.
+All transactions must be stored using their canonical amount.
+Exchange-rate accuracy
+Use a reliable current USD/LKR exchange-rate data source.
+Requirements:
+• Retrieve the latest available exchange rate.
+• Display the source of the exchange rate.
+• Display the last-updated timestamp.
+• Use the same rate consistently throughout a calculation.
+• Refresh rates periodically when appropriate.
+• Allow the application to continue working offline using the last successfully retrieved rate.
+• Clearly indicate when an exchange rate is stale.
+• Never invent a live exchange rate.
+• Never silently substitute an outdated rate while claiming it is current.
+When a purchase or transaction is recorded, preserve its exchange-rate snapshot for historical reporting.
+Currency switching must never change the underlying amount of cash, asset value or net worth.
+Number formatting
+Use compact figures in summary displays:
+• $25K
+• $125K
+• $2.45M
+• $1.2B
+For LKR:
+• Rs. 250K
+• Rs. 1.5M
+• Rs. 250M
+• Rs. 1.2B
+Inside transaction ledgers, asset cards and purchase confirmations, show complete amounts.
+
+───
+
+4. EMPLOYMENT SYSTEM — MAKE IT FEEL LIKE A JOB
+Introduce a career and employment system inside the Wealth Centre.
+The user's study activity becomes their work activity.
+They receive payment for completing academic responsibilities.
+Create an employment dashboard with:
+• Current job title.
+• Employer.
+• Career level.
+• Employment status.
+• Weekly salary.
+• Monthly salary.
+• Performance rating.
+• Career progress.
+• Promotion requirements.
+• Employment history.
+• Payroll statements.
+Suggested career progression
+Create a progression system where consistent academic performance leads to promotions.
+Example career ladder:
+1. Junior Trainee
+2. Research Assistant
+3. Junior Associate
+4. Research Associate
+5. Senior Associate
+6. Department Specialist
+7. Senior Specialist
+8. Department Manager
+9. Executive Director
+10. Chief Academic Officer
+You may improve these titles and expand the ladder.
+Promotions must be earned through a combination of:
+• Study consistency.
+• Completed study hours.
+• Past paper performance.
+• Planner completion.
+• Streaks.
+• Weekly performance.
+• Long-term progress.
+Do not make promotions automatic merely because the user has accumulated money.
+Payroll
+Create a proper payroll system.
+The user should see:
+• Weekly earnings.
+• Monthly earnings.
+• Previous pay periods.
+• Salary breakdown.
+• Performance bonuses.
+• Deductions.
+• Net salary received.
+Study activities can generate earnings immediately, while the employment system can present those earnings as accumulated salary and periodic payroll statements.
+Avoid paying the same activity twice.
+
+───
+
+5. STUDY-TO-MONEY REWARD ENGINE
+The existing study engine must feed a separate financial reward engine.
+Every eligible completed activity generates a virtual payment according to the rules below.
+All rewards must be calculated deterministically.
+A. Self-study earnings
+Use progressive payment rates based on the cumulative self-study time completed during the day.
+
+Daily self-study duration
+Payment per 30 minutes
+
+First 0–60 minutes
+$2,500
+
+60–120 minutes
+$4,000
+
+120–180 minutes
+$6,000
+
+180+ minutes
+$8,500
+
+
+Examples:
+
+Total daily self-study
+Total earnings
+
+30 minutes
+$2,500
+
+1 hour
+$5,000
+
+90 minutes
+$9,000
+
+2 hours
+$13,000
+
+2.5 hours
+$19,000
+
+3 hours
+$25,000
+
+4 hours
+$42,000
+
+5 hours
+$59,000
+
+
+Implement this as progressive marginal bands, not a flat multiplier applied to all completed time.
+Use the actual completed duration.
+Partial intervals should be calculated proportionally if the existing session engine supports them.
+Do not reward time that has not actually been completed.
+B. Other academic earnings
+
+Activity
+Reward
+
+Live or physical class
+$1,500 per 30 minutes
+
+Physical commute grit bonus
+Additional $2,000
+
+Missed recording completed
+$1,800 per 30 minutes
+
+School attendance
+$1,500 flat
+
+Checklist subtask completed
+$750
+
+Syllabus unit completed
+$6,000
+
+Past paper completed
+$10,000
+
+Past paper score of 75% or higher
+Additional $5,000
+
+Paper review completed
+$8,500
+
+Paper review with Weak-Spot Radar
+1.5× review reward
+
+
+For recordings, use effective speed-adjusted duration where the existing recording system tracks playback speed.
+Ensure that a completed task cannot award the same reward multiple times.
+C. Performance bonuses
+
+Achievement
+Reward
+
+Beat Yesterday
+$15,000
+
+Beat Last Week
+$60,000
+
+Daily Grade A
+$12,000
+
+Daily Grade S
+$15,000
+
+Weekly Grade A
+$35,000
+
+Weekly Grade S
+$45,000
+
+
+A performance grade must be calculated from actual academic activity, not randomly assigned.
+Avoid awarding multiple versions of the same performance bonus for the same achievement.
+D. Streak multiplier
+Introduce a consecutive-day earning multiplier.
+• Each consecutive completed day adds 3%.
+• Maximum multiplier: 30%.
+• The multiplier applies to eligible academic earnings.
+• Display the current multiplier in the Wealth Centre.
+• Make its calculation transparent.
+• Avoid multiplying unrelated bonuses or applying the multiplier repeatedly to previously rewarded transactions.
+
+───
+
+6. FINES, RECOVERY AND RISK MECHANICS
+The economy should have consequences.
+However, the system must remain fair and understandable.
+Missed Slot Fine
+When a scheduled study session is missed, apply a fine based on the value of that session.
+Suggested calculation:
+50% of its expected base reward.
+Keep typical fines within approximately $2,500–$12,000.
+A missed session must only generate one fine.
+If a session is rescheduled or recovered, do not accidentally apply the original fine again.
+Rescue Contract
+Introduce a recovery contract for missed work.
+The user can complete a designated recovery pipeline to regain progress.
+A successfully completed rescue contract awards a $5,000 turnaround bonus.
+The recovery system should integrate with the existing Cover Series and Bounce-Back Recovery Wizard.
+Risk-reward mechanic
+Create an optional high-stakes academic challenge called Double-or-Nothing.
+• Successful completion: +$10,000.
+• Failure under the defined second-miss condition: -$25,000.
+This must be optional and clearly explain the conditions before activation.
+It should not use real money or gambling mechanics.
+
+───
+
+7. WEALTH CENTRE — COMPLETE UI STRUCTURE
+The Wealth Centre should open as a separate full-screen experience.
+On desktop, use a left sidebar.
+On mobile, use a compact horizontally scrollable tab navigation or another clean mobile navigation pattern.
+The Wealth Centre should have these main sections:
+1. Overview
+2. Career
+3. Banking
+4. Dealership
+5. Marketplace
+6. Portfolio
+7. Achievements
+8. Cosmetics & Abilities
+The design must feel significantly more premium than a conventional study dashboard.
+Use:
+• Deep navy.
+• Cool blue.
+• White.
+• Restrained metallic gold.
+• Subtle green for positive financial changes.
+• Red for expenses and negative changes.
+• Rounded glassmorphism cards.
+• Elegant gradients.
+• Smooth transitions.
+• High-quality product photography.
+• Clear typography.
+• Good spacing.
+• Responsive layouts.
+Avoid excessive neon, cluttered dashboards and generic black-and-green styling.
+
+───
+
+8. OVERVIEW — FINANCIAL DASHBOARD
+This is the main landing page of the Wealth Centre.
+It should display:
+Net Worth Card
+• Total net worth.
+• Current liquid cash.
+• Total asset value.
+• Reserved endowment.
+• Today's gain or loss.
+• Overall percentage growth.
+Wealth allocation
+Show a visual breakdown of:
+• Liquid cash.
+• Vehicles.
+• Properties.
+• Watches.
+• Technology.
+• Other assets.
+• Reserved Endowment.
+Financial charts
+Include:
+• Net-worth history.
+• Cash balance history.
+• Asset-value history.
+• Weekly income.
+• Monthly income.
+• Spending history.
+• Career earnings.
+Charts must use real application data.
+Do not generate random chart values.
+Recent activity
+Show a small list of recent financial transactions.
+Each entry should indicate:
+• Description.
+• Amount.
+• Credit or debit.
+• Date and time.
+• Category.
+Provide a button to open the complete Banking section.
+
+───
+
+9. CAREER — EMPLOYMENT DASHBOARD
+Create a polished employment portal.
+Include:
+• Current position.
+• Employer.
+• Career level.
+• Performance rating.
+• Weekly salary.
+• Monthly salary.
+• Career experience.
+• Promotion progress.
+• Employment history.
+• Payroll statements.
+Create a promotion system with meaningful requirements.
+For example, a promotion might require:
+• A minimum number of completed study hours.
+• A certain number of completed papers.
+• Consistent weekly performance.
+• A minimum career experience level.
+Make the career system challenging but achievable.
+Use a premium corporate dashboard design.
+
+───
+
+10. BANKING — COMPLETE FINANCIAL LEDGER
+Create a personal banking interface.
+Account overview
+Show:
+• Liquid cash.
+• Total income.
+• Total expenses.
+• Net financial change.
+• Currency selection.
+Transaction ledger
+Every financial event must be recorded.
+Transaction categories:
+• Study income.
+• Salary.
+• Performance bonus.
+• Commute bonus.
+• Asset purchase.
+• Asset sale.
+• Consumable purchase.
+• Missed-session fine.
+• Recovery reward.
+• Cosmetic purchase.
+• Ability purchase.
+• Other adjustments.
+Every record must include:
+• Unique transaction ID.
+• Date and time.
+• Description.
+• Category.
+• Amount.
+• Transaction type.
+• Balance after transaction.
+• Exchange-rate snapshot when relevant.
+Provide filters for:
+• Income.
+• Expenses.
+• Purchases.
+• Fines.
+• Bonuses.
+• Date range.
+Allow users to inspect transaction details.
+Never delete or duplicate financial records silently.
+
+───
+
+11. DEALERSHIP — LARGE VEHICLE MARKETPLACE
+This is one of the most important features.
+Build a sophisticated vehicle dealership with a large catalogue of real vehicle manufacturers and models.
+The initial catalogue should target at least 100 vehicles, with room to expand.
+Do not limit it to a few demonstration cars.
+Use real vehicle names and manufacturer identities.
+Vehicle categories
+1. Economy and entry-level cars.
+2. Hot hatches.
+3. JDM vehicles.
+4. Sports cars.
+5. Executive vehicles.
+6. Luxury sedans.
+7. Luxury SUVs.
+8. Supercars.
+9. Hypercars.
+10. Ultra-luxury vehicles.
+11. Electric performance cars.
+12. Classic and collectible vehicles.
+Manufacturers to include
+Japanese
+• Toyota.
+• Honda.
+• Nissan.
+• Mazda.
+• Subaru.
+• Mitsubishi.
+• Lexus.
+• Acura.
+• Infiniti.
+German
+• BMW.
+• Mercedes-Benz.
+• Audi.
+• Porsche.
+• Volkswagen.
+• Maybach.
+Italian
+• Ferrari.
+• Lamborghini.
+• Maserati.
+• Pagani.
+• Alfa Romeo.
+British
+• McLaren.
+• Aston Martin.
+• Bentley.
+• Rolls-Royce.
+• Jaguar.
+• Land Rover.
+• Lotus.
+Other
+• Bugatti.
+• Koenigsegg.
+• Rimac.
+• Tesla.
+• Ford.
+• Chevrolet.
+• Cadillac.
+• Dodge.
+• Hyundai.
+• Kia.
+Expand the catalogue wherever possible.
+Example vehicles
+Include examples such as:
+• Honda Civic Type R.
+• Toyota GR Supra.
+• Toyota GR Yaris.
+• Nissan GT-R Nismo.
+• BMW M3 Competition.
+• Mercedes-AMG C63.
+• Audi R8.
+• Porsche 911 GT3 RS.
+• Porsche 911 Turbo S.
+• Lamborghini Huracán.
+• Lamborghini Revuelto.
+• Ferrari 296 GTB.
+• Ferrari SF90 XX.
+• McLaren 750S.
+• McLaren P1.
+• Porsche 918 Spyder.
+• Pagani Utopia.
+• Bugatti Tourbillon.
+• Koenigsegg Jesko.
+• Rolls-Royce Phantom.
+• Bentley Continental GT.
+Dealership search and filtering
+The dealership must have a functional search and filtering system.
+Filters:
+• Manufacturer.
+• Model.
+• Vehicle category.
+• Minimum price.
+• Maximum price.
+• Price range.
+• Vehicle condition.
+• New or used.
+• Owned or unowned.
+• Performance class.
+• Country of manufacture.
+Sorting:
+• Cheapest first.
+• Most expensive first.
+• Alphabetical.
+• Manufacturer.
+• Recently added.
+• Highest performance.
+• Best value.
+Users must be able to search for a particular manufacturer or model.
+Provide brand-specific browsing pages.
+Vehicle cards
+Each vehicle card should show:
+• High-quality vehicle image.
+• Manufacturer.
+• Model.
+• Reference price.
+• Category.
+• Ownership status.
+• Favourite/wishlist control.
+Avoid using generic images that do not match the actual vehicle.
+Where reliable images cannot be retrieved, use a clean placeholder rather than an unrelated vehicle.
+Vehicle detail page
+When a vehicle is selected, open a dedicated detail page.
+Include:
+• Large vehicle photography.
+• Manufacturer and model.
+• Price.
+• Category.
+• Engine information where available.
+• Horsepower where available.
+• Performance specifications.
+• Drivetrain.
+• Vehicle description.
+• Current ownership status.
+• Purchase button.
+Reference prices should be sensible, clearly identified as indicative estimates, and not presented as guaranteed real-world market quotations.
+The virtual economy can use a consistent reference-price catalogue.
+Purchasing vehicles
+The purchase flow must be fully functional.
+Before purchase:
+• Check available liquid cash.
+• Display the complete purchase price.
+• Display the remaining balance.
+• Ask for confirmation.
+After purchase:
+• Deduct the correct amount from liquid cash.
+• Add the vehicle to the portfolio.
+• Add its current valuation to total asset value.
+• Record the transaction.
+• Update net worth.
+• Update the garage.
+• Display a purchase confirmation.
+Never allow purchases that exceed the available balance.
+
+───
+
+12. MARKETPLACE — LUXURY GOODS AND LIFESTYLE
+Create a separate marketplace for assets beyond vehicles.
+Include the following categories.
+A. Watches and jewellery
+Manufacturers:
+• Omega.
+• Rolex.
+• Audemars Piguet.
+• Patek Philippe.
+• Richard Mille.
+• Cartier.
+• TAG Heuer.
+• Breitling.
+• IWC.
+Example models:
+• Omega Speedmaster.
+• Rolex Submariner.
+• Rolex Daytona.
+• Audemars Piguet Royal Oak.
+• Patek Philippe Nautilus.
+B. Real estate
+Include:
+• Downtown studio apartment.
+• Modern city apartment.
+• Luxury penthouse.
+• Beachfront villa.
+• Ocean-view mansion.
+• Private estate.
+• Alpine chalet.
+Each property should have:
+• Images.
+• Location description.
+• Purchase price.
+• Current valuation.
+• Property category.
+• Ownership status.
+C. Technology
+Include:
+• MacBook Pro.
+• Premium desktop workstation.
+• Studio Display dual-monitor setup.
+• Herman Miller Aeron.
+• High-end study workstation.
+• Private study pod.
+D. Aviation
+Include:
+• Private jet ownership options.
+• Private jet shares.
+• Aircraft categories.
+• Luxury aviation assets.
+E. Marine
+Include:
+• Luxury yachts.
+• Superyachts.
+• Private boats.
+All these are virtual catalogue assets.
+The marketplace should support search, category filters, manufacturer filters, price sorting, wishlists and purchases.
+
+───
+
+13. PORTFOLIO — MY PERSONAL COLLECTION
+Create a dedicated Portfolio section.
+This is where all owned assets are displayed.
+Include separate collections:
+• My Garage.
+• My Watches.
+• My Properties.
+• My Technology.
+• My Aviation.
+• My Marine Collection.
+• Other Collectibles.
+Portfolio overview
+Show:
+• Total assets owned.
+• Total purchase value.
+• Current total asset valuation.
+• Asset appreciation or depreciation.
+• Total number of vehicles.
+• Total number of properties.
+• Featured asset.
+Asset detail pages
+Every owned asset should have its own detail page.
+Display:
+• Original purchase price.
+• Current valuation.
+• Purchase date.
+• Ownership history.
+• Asset category.
+• Current status.
+• Sell option where applicable.
+Asset valuation
+Introduce a deterministic asset valuation system.
+Vehicles may depreciate over time.
+Some collectible assets may appreciate over time.
+Properties may change in value.
+However:
+• Do not generate arbitrary valuation changes every time the user opens the app.
+• Use predictable valuation rules.
+• Use scheduled valuation updates.
+• Clearly display estimated values.
+• Ensure asset valuation changes update net worth correctly.
+Selling assets
+Allow the user to sell eligible owned assets.
+When sold:
+• Remove the asset from the portfolio.
+• Credit the sale amount to liquid cash.
+• Remove its previous asset valuation.
+• Record the transaction.
+• Recalculate net worth.
+
+───
+
+14. ACHIEVEMENTS — WEALTH TIERS
+Replace the old XP league system with wealth progression.
+Create seven major wealth tiers.
+
+Net worth
+Tier
+
+$0–25,000
+Dorm Hustler
+
+$25,000–100,000
+Seed Earner
+
+$100,000–350,000
+Market Strategist
+
+$350,000–1,000,000
+Capital Partner
+
+$1,000,000–5,000,000
+Study Millionaire
+
+$5,000,000–25,000,000
+Apex Tycoon
+
+$25,000,000+
+Zenith Billionaire
+
+
+Use the highest achieved net-worth tier as the user's current rank.
+The interface should show:
+• Current tier.
+• Tier emblem.
+• Net worth.
+• Progress to next tier.
+• Previous tiers.
+• Achievements.
+• Unlockable rewards.
+Achievement examples
+• First Salary.
+• First $100K.
+• First Million.
+• First Luxury Vehicle.
+• First Supercar.
+• First Property.
+• Ten Assets Owned.
+• Millionaire Portfolio.
+• Billionaire Status.
+• Perfect Academic Week.
+• 30-Day Consistency.
+• Elite Career Performance.
+Provide meaningful rewards such as exclusive titles, profile frames, dealership themes and cosmetic items.
+
+───
+
+15. ZENITH BILLIONAIRE — SOVEREIGN RESERVE
+Introduce a special endgame progression system for users who reach the Zenith Billionaire tier.
+Once the user reaches the highest tier, unlock a special weekly system called Dividend Monday.
+This system should:
+• Calculate eligible weekly surplus earnings.
+• Allow a portion of the surplus to be transferred into a permanent Sovereign Reserve.
+• Preserve the accumulated reserve across weekly resets.
+• Display lifetime reserved wealth.
+• Display historical weekly contributions.
+• Award exclusive Hall of Fame milestones.
+Do not erase the user's actual assets or existing cash.
+The weekly reset should apply only to the designated weekly performance baseline and eligible weekly progression.
+Reserved Endowment must be included in the net-worth calculation exactly once.
+
+───
+
+16. COSMETICS AND ABILITIES
+The existing XP Arena rewards and cosmetics must not simply disappear.
+Migrate their functionality into the Wealth Centre.
+The previous abilities should receive new names.
+
+Existing ability
+New name
+
+2× Focus Rush
+2× Overtime / Leverage Mode
+
+Streak Shield
+Streak Insurance
+
+Missed Fine Protection
+Fine Waiver / Pardon Scroll
+
+Smart Gap-Fill
+Smart Gap-Fill
+
+Weak-Spot Radar
+Weak-Spot Radar
+
+
+Allow users to purchase abilities using virtual cash.
+Abilities must have meaningful effects and clear descriptions.
+Examples:
+2× Overtime / Leverage Mode
+A temporary boost that increases eligible study earnings according to defined rules.
+Streak Insurance
+Protects a streak against an eligible missed day according to its stated conditions.
+Fine Waiver
+Cancels one eligible missed-session fine.
+Smart Gap-Fill
+Improves the Smart Slot Picker.
+Weak-Spot Radar
+Improves weak-topic identification and provides the existing paper-review reward multiplier.
+Preserve the existing ring skins, crest frames and profile cosmetics.
+They should now be purchasable using virtual cash.
+Do not break existing unlocks during migration.
+
+───
+
+17. FINANCIAL INTEGRATION AND EVENT ARCHITECTURE
+The financial system must be independent of the visual study pages but connected to the existing study engine.
+Use a clean event-based architecture.
+Conceptually:
+Study Engine ↓ Completed Activity Event ↓ Reward Calculation Engine ↓ Financial Transaction ↓ Account Balance Update ↓ Net Worth Update ↓ Wealth Centre UI
+The five study pages should not need financial widgets to make this work.
+The financial engine should listen to existing completion events.
+Critical requirements
+• Every reward must have a unique source identifier.
+• A completed activity must never pay twice.
+• Repeated renders must not trigger financial events.
+• Editing a completed session must not accidentally generate another payment.
+• Reversals and corrections must be recorded as separate ledger entries.
+• Fines must only apply once.
+• Purchase operations must be atomic.
+• Net worth must be recalculated consistently.
+• All financial events must persist across application restarts.
+The financial engine must not depend on the user opening the Wealth Centre.
+Financial calculations should happen in the application logic, not inside UI components.
+
+───
+
+18. MIGRATION FROM THE EXISTING XP SYSTEM
+The existing application may already contain:
+• XP.
+• Crystals.
+• League progression.
+• Unlocked abilities.
+• Cosmetics.
+• Completed study sessions.
+• Historical study activity.
+Do not discard this data.
+Create a safe one-time migration process.
+Migration requirements
+1. Read the existing XP balance.
+2. Read the existing crystal balance.
+3. Read completed session history.
+4. Read existing unlocked abilities.
+5. Read existing cosmetic ownership.
+6. Calculate a fair starting cash balance.
+7. Transfer existing unlocks into the Wealth Centre.
+8. Preserve all study history.
+9. Mark migration as completed.
+10. Never run the migration twice.
+Use a transparent and deterministic conversion formula.
+Do not simply erase XP or crystals.
+The migration should reward existing progress while keeping the new economy balanced.
+If historical data is incomplete, use a safe fallback that preserves known progress rather than inventing missing history.
+
+───
+
+19. DESIGN AND USER EXPERIENCE
+The Wealth Centre should feel like a premium application within This Week.
+Visual identity
+Use a refined palette:
+• Deep navy.
+• White.
+• Cool blue.
+• Muted metallic gold.
+• Soft green.
+• Subtle neutral backgrounds.
+Use glassmorphism carefully.
+Cards should have:
+• Rounded corners.
+• Subtle borders.
+• Soft shadows.
+• Layered surfaces.
+• Clean typography.
+• Consistent spacing.
+Animations
+Add smooth transitions for:
+• Opening and closing the Wealth Centre.
+• Switching sections.
+• Net-worth changes.
+• Currency switching.
+• Purchasing assets.
+• Unlocking achievements.
+• Career promotions.
+• Updating portfolio values.
+Animations should feel fluid and premium, not distracting.
+Desktop
+Use:
+• Left sidebar navigation.
+• Main content area.
+• Optional right-side contextual panel.
+• Large product cards.
+• Responsive grids.
+• Proper screen-width utilization.
+Ensure the entire interface fits the available desktop screen.
+Avoid unnecessary horizontal overflow or excessive page height.
+Mobile
+Use:
+• Compact top bar.
+• Horizontal section navigation or a mobile navigation drawer.
+• Responsive vehicle cards.
+• Touch-friendly controls.
+• Proper image scaling.
+• No horizontal overflow.
+Preserve the existing app's mobile responsiveness.
+
+───
+
+20. DATA PERSISTENCE AND RELIABILITY
+This feature must be fully functional, not a static visual mockup.
+Persist:
+• Cash balance.
+• Asset ownership.
+• Asset valuations.
+• Transaction ledger.
+• Employment profile.
+• Salary history.
+• Career level.
+• Achievements.
+• Wealth tier.
+• Currency preference.
+• Exchange-rate metadata.
+• Wishlists.
+• Purchased abilities.
+• Cosmetics.
+• Sovereign Reserve.
+• Financial history.
+Use the existing persistence architecture wherever practical.
+If the application already uses a database, integrate with it instead of introducing an unnecessary replacement.
+Use proper data validation and safe financial operations.
+Do not use random values to simulate a working financial engine.
+
+───
+
+21. TESTING REQUIREMENTS
+Before considering the implementation complete, test the following.
+Study integration
+• Completing a self-study session awards the correct amount.
+• Progressive reward bands calculate correctly.
+• Physical classes award the correct amount.
+• Recording completion uses effective duration.
+• Checklist rewards work.
+• Past paper rewards work.
+• Paper review rewards work.
+• Streak multipliers work.
+• Missed-session fines work.
+• Rescue contracts work.
+Banking
+• Income is recorded.
+• Expenses are recorded.
+• Transactions have unique IDs.
+• Balances update correctly.
+• Duplicate rewards are prevented.
+• Net worth updates correctly.
+Currency
+• USD display works.
+• LKR display works.
+• Dual display works.
+• Switching currency does not change underlying balances.
+• Exchange-rate timestamps are correct.
+• Offline fallback works.
+Dealership
+• Search works.
+• Brand filters work.
+• Price filters work.
+• Sorting works.
+• Vehicle detail pages work.
+• Purchase confirmation works.
+• Insufficient balance prevents purchases.
+• Purchased vehicles appear in the garage.
+Portfolio
+• Owned assets display correctly.
+• Asset valuations update correctly.
+• Selling assets works.
+• Net worth recalculates correctly.
+Progression
+• Wealth tiers unlock correctly.
+• Achievements work.
+• Abilities work.
+• Cosmetics remain available.
+• Sovereign Reserve functions correctly.
+Existing application
+• All five study pages still work.
+• Existing schedules remain intact.
+• Existing study data remains intact.
+• Existing navigation still works.
+• No existing feature is accidentally removed.
+
+───
+
+22. IMPLEMENTATION INSTRUCTIONS
+This is an expansion of an existing project.
+Before writing code:
+1. Inspect the complete project structure.
+2. Identify the existing top-bar XP Arena & Vault button.
+3. Identify the current XP and crystal data structures.
+4. Identify study completion events.
+5. Identify existing persistence methods.
+6. Identify existing component and styling conventions.
+7. Identify existing reward, league and cosmetic systems.
+Then plan the integration before implementing it.
+Important implementation rules
+• Do not rebuild the application from scratch.
+• Do not replace working study functionality.
+• Do not make unnecessary changes to the five study pages.
+• Do not remove existing features without replacing their functionality.
+• Do not create disconnected mock data.
+• Do not leave buttons that do nothing.
+• Do not implement purchases that only change the visual interface.
+• Do not introduce duplicate financial transactions.
+• Do not hardcode a supposedly live exchange rate.
+• Do not use fake financial chart data.
+• Do not compromise mobile responsiveness.
+Implement the feature in logically separated components and modules.
+Keep the financial engine separate from the Wealth Centre UI.
+Keep vehicle, marketplace and asset catalogue data structured so the catalogue can be expanded later.
+Use reusable components for product cards, filters, transaction rows, asset details and financial summaries.
+Delivery
+I want the actual implementation, not just a design proposal.
+Modify the existing project files and provide complete updated files wherever code needs changing.
+Do not give me isolated code fragments or patches that require me to guess where they belong.
+If the project is too large for one implementation pass, work in clearly defined stages while preserving a functional application at every stage.
+Prioritize:
+1. Correct integration and preservation of existing functionality.
+2. Reliable financial calculations.
+3. Fully functional Wealth Centre navigation.
+4. Employment and banking.
+5. Vehicle dealership and marketplace.
+6. Portfolio and achievements.
+7. Visual polish and animations.
+The finished result should make This Week feel like two connected experiences:
+The Study Application: Where I organize and complete my academic responsibilities.
+The Wealth Centre: Where I receive my virtual salary, develop my career, build net worth, purchase luxury assets and manage my growing collection.
+Both experiences must share the same underlying data, but the Wealth Centre must remain a separate destination rather than cluttering the study interface.
+Build this as a polished, functional and expandable feature—not a superficial reskin of the old XP system.
