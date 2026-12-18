@@ -944,10 +944,12 @@ export function suggestMultiDaySeriesSlots(options: {
   } = options;
   const excludedBusy = expandTimeExclusionsToBusyIntervals(excludedTimeWindows);
 
-  const targetDayIndices =
+  const rawDayIndices =
     options.dayIndices && options.dayIndices.length > 0
       ? options.dayIndices
       : Array.from({ length: Math.max(1, Math.min(21, options.dayCount)) }, (_, i) => i + 1);
+  // Always schedule sessions in ascending session order (S1, S2, S3, ...)
+  const targetDayIndices = [...rawDayIndices].sort((a, b) => a - b);
 
   const resolver: FridayWeekResolver = fridayAnchor
     ? { anchor: fridayAnchor, overrides: fridayOverrides }
@@ -986,11 +988,20 @@ export function suggestMultiDaySeriesSlots(options: {
     const seriesDayIdx = targetDayIndices[i];
     const effectiveDurMins = Math.max(15, sessionDurationsByDay?.[seriesDayIdx] ?? durationMins);
     const customLabel = sessionNamesByDay?.[seriesDayIdx];
+    const remainingSessions = targetDayIndices.length - 1 - i;
     const idealRelOffset =
       shouldSpread && targetDayIndices.length > 1
         ? (i / Math.max(1, targetDayIndices.length - 1)) *
           Math.max(0, effectiveSpanDays - 1)
         : 0;
+
+    const prevPicked = picked[picked.length - 1];
+    const prevPickedDate = prevPicked?.dateISO;
+    const prevPickedEndMin = prevPicked
+      ? toExtendedEndMinutes(prevPicked.startTime, prevPicked.endTime)
+      : -1;
+
+    const orderedCands: Array<SlotSuggestion & { _score: number }> = [];
     const allCands: Array<SlotSuggestion & { _score: number }> = [];
 
     for (let relOffset = 0; relOffset < horizonDays; relOffset++) {
@@ -1003,6 +1014,11 @@ export function suggestMultiDaySeriesSlots(options: {
       const weekLoad = countByWeekKey[weekKey] ?? 0;
       const capPenalty =
         resolvedWeekCap !== undefined && weekLoad >= resolvedWeekCap ? -1800 : 0;
+
+      // Strongly avoid jumping too close to the end of the horizon while sessions remain
+      const daysLeftInHorizon = horizonDays - 1 - relOffset;
+      const horizonCrunchPenalty =
+        remainingSessions > 0 && daysLeftInHorizon < remainingSessions ? -1400 : 0;
 
       const activeDaySchedule = getActiveSlotsForExactDate(slots, dateISO, resolver);
       const prevDateISO = addDaysISO(dateISO, -1);
@@ -1029,13 +1045,12 @@ export function suggestMultiDaySeriesSlots(options: {
       const dateTag = dateISO === todayISO ? 'Today' : `${day} ${formatShortDateISO(dateISO)}`;
       for (const cand of dayCands) {
         const sameDayPenalty = usedDates.has(dateISO) ? -450 : 0;
-        const prevPickedDate = picked[picked.length - 1]?.dateISO;
-        const chronologicalBonus =
-          prevPickedDate && dateISO > prevPickedDate
-            ? 45
-            : prevPickedDate && dateISO < prevPickedDate
-              ? -120
-              : 0;
+        const isStrictlyAfterDate = !prevPickedDate || dateISO > prevPickedDate;
+        const isSameDayAfterPrev =
+          Boolean(prevPickedDate) &&
+          dateISO === prevPickedDate &&
+          cand.startMin >= prevPickedEndMin;
+        const isMonotonic = isStrictlyAfterDate || isSameDayAfterPrev;
 
         let multiWeekScoreAdj = 0;
         if (shouldSpread && horizonDays > 7) {
@@ -1058,7 +1073,7 @@ export function suggestMultiDaySeriesSlots(options: {
             adjacentBreatherAdj;
         }
 
-        allCands.push({
+        const entry = {
           id: `series-d${seriesDayIdx}-${dateISO}-${cand.startMin}-${Date.now()}`,
           day,
           dateISO,
@@ -1073,22 +1088,30 @@ export function suggestMultiDaySeriesSlots(options: {
           _score:
             cand.score +
             sameDayPenalty +
-            chronologicalBonus +
+            (isStrictlyAfterDate ? 60 : isSameDayAfterPrev ? 10 : -2000) +
             capPenalty +
+            horizonCrunchPenalty +
             multiWeekScoreAdj,
-        });
+        };
+
+        allCands.push(entry);
+        if (isMonotonic) {
+          orderedCands.push(entry);
+        }
       }
     }
 
-    if (allCands.length === 0 && timePreference !== 'any') {
+    if (orderedCands.length === 0 && timePreference !== 'any') {
       return suggestMultiDaySeriesSlots({
         ...options,
+        dayIndices: targetDayIndices,
         timePreference: 'any',
       });
     }
 
-    allCands.sort((a, b) => b._score - a._score);
-    const best = allCands[0];
+    const pool = orderedCands.length > 0 ? orderedCands : allCands;
+    pool.sort((a, b) => b._score - a._score);
+    const best = pool[0];
     if (!best) break;
 
     const { _score: _, ...clean } = best;
@@ -1112,6 +1135,42 @@ export function suggestMultiDaySeriesSlots(options: {
         ];
       }
     }
+  }
+
+  // Hard invariant: guarantee Session numbers strictly follow chronological (dateISO, startTime) order
+  const hasOrderViolation = picked.some((cur, idx) => {
+    if (idx === 0) return false;
+    const prev = picked[idx - 1];
+    const prevDate = prev.dateISO ?? '';
+    const curDate = cur.dateISO ?? '';
+    if (curDate !== prevDate) return curDate < prevDate;
+    return toMinutes(cur.startTime) < toMinutes(prev.startTime);
+  });
+
+  if (hasOrderViolation) {
+    const chronoSlots = [...picked].sort((a, b) => {
+      const d = (a.dateISO ?? '').localeCompare(b.dateISO ?? '');
+      if (d !== 0) return d;
+      return toMinutes(a.startTime) - toMinutes(b.startTime);
+    });
+    return chronoSlots.map((slot, idx) => {
+      const seriesDayIdx = targetDayIndices[idx] ?? slot.seriesDayIndex ?? idx + 1;
+      const customLabel = sessionNamesByDay?.[seriesDayIdx];
+      const dateTag =
+        slot.dateISO === todayISO
+          ? 'Today'
+          : `${slot.day} ${slot.dateISO ? formatShortDateISO(slot.dateISO) : ''}`.trim();
+      const rawReasonParts = slot.reason.split(' · ');
+      const tailReason =
+        rawReasonParts.length > 2 ? rawReasonParts.slice(2).join(' · ') : slot.reason;
+      return {
+        ...slot,
+        id: `series-d${seriesDayIdx}-${slot.dateISO ?? 'date'}-${toMinutes(slot.startTime)}-${Date.now()}-${idx}`,
+        seriesDayIndex: seriesDayIdx,
+        sessionTitle: customLabel,
+        reason: `${customLabel ? customLabel : `Session ${seriesDayIdx}`} · ${dateTag} · ${tailReason}`,
+      };
+    });
   }
 
   return picked;

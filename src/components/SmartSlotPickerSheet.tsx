@@ -283,16 +283,17 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
   const effectiveBatchDayIndices = useMemo(() => {
     if (sessionCount <= 1) return undefined;
     const seed = target?.batchDayIndices ? [...target.batchDayIndices] : [];
-    if (seed.length >= sessionCount) return seed.slice(0, sessionCount);
-    const used = new Set(seed);
-    let nextIdx = seed.length > 0 ? Math.max(...seed) + 1 : 1;
-    while (seed.length < sessionCount) {
+    const unique = Array.from(new Set(seed)).sort((a, b) => a - b);
+    if (unique.length >= sessionCount) return unique.slice(0, sessionCount);
+    const used = new Set(unique);
+    let nextIdx = unique.length > 0 ? Math.max(...unique) + 1 : 1;
+    while (unique.length < sessionCount) {
       while (used.has(nextIdx)) nextIdx += 1;
       used.add(nextIdx);
-      seed.push(nextIdx);
+      unique.push(nextIdx);
       nextIdx += 1;
     }
-    return seed;
+    return unique.sort((a, b) => a - b);
   }, [sessionCount, target?.batchDayIndices]);
 
   const batchSuggestions = useMemo(() => {
@@ -444,6 +445,16 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
         groups.push(grp);
       }
       grp.items.push({ sug, orderIdx: idx });
+    });
+    groups.sort((a, b) => a.weekMondayISO.localeCompare(b.weekMondayISO));
+    groups.forEach((grp) => {
+      grp.items.sort((a, b) => {
+        const d = (a.sug.dateISO ?? '').localeCompare(b.sug.dateISO ?? '');
+        if (d !== 0) return d;
+        const t = a.sug.startTime.localeCompare(b.sug.startTime);
+        if (t !== 0) return t;
+        return (a.sug.seriesDayIndex ?? a.orderIdx) - (b.sug.seriesDayIndex ?? b.orderIdx);
+      });
     });
     return groups;
   }, [batchSuggestions, todayISO]);

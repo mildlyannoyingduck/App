@@ -1888,8 +1888,9 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                     />
 
                     {/* Session Card Header */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5 p-4 pl-5">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <div className="space-y-2.5 p-3.5 pl-4 sm:p-4 sm:pl-5">
+                      {/* Row 1: Identity + Status + Expand Chevron */}
+                      <div className="flex items-center gap-2">
                         {computed.sessions.length > 1 && (
                           <div
                             onPointerDown={() => {
@@ -1897,7 +1898,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                               setDraggingSessionId(slot.id);
                             }}
                             title="Drag to reorder"
-                            className="flex h-8 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-[#0B234A]/45 active:cursor-grabbing dark:text-sky-200/45"
+                            className="flex h-8 w-5 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-[#0B234A]/45 active:cursor-grabbing dark:text-sky-200/45"
                           >
                             <GripVertical className="h-4 w-4" />
                           </div>
@@ -1929,8 +1930,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                           aria-expanded={isSelected}
                           className="min-w-0 flex-1 text-left"
                         >
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center" aria-hidden="true">
+                          <div className="flex items-center gap-1.5">
+                            <span className="inline-flex shrink-0 items-center" aria-hidden="true">
                               <CustomGlyphIcon
                                 glyph={getSessionIconGlyph(slot, studio)}
                                 fallbackKind={resolveSlotSessionKind(slot)}
@@ -1944,11 +1945,6 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                             >
                               {slot.title}
                             </p>
-                            {isSelected && (
-                              <span className="rounded-full bg-blue-600/15 px-2 py-0.5 text-[9.5px] font-bold text-blue-700 dark:text-cyan-300">
-                                Target for →
-                              </span>
-                            )}
                           </div>
 
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#0B234A]/72 dark:text-sky-200/75">
@@ -1959,18 +1955,6 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                             <span className="tabular-nums font-semibold">
                               {formatDuration(durationMins)}
                             </span>
-                            <span className="opacity-35">·</span>
-                            {!isQueued && entry ? (
-                              <span className="tabular-nums font-semibold text-blue-700 dark:text-cyan-300">
-                                {entry.slot.day} {formatShortDateISO(entry.dateISO)}{' '}
-                                {formatTime12h(entry.slot.startTime)}
-                                {isPartial ? ` (${formatDuration(entry.loggedMins)})` : ''}
-                              </span>
-                            ) : (
-                              <span className="font-medium opacity-80">
-                                Queued ({formatUsdCompact(cashPreview, true)})
-                              </span>
-                            )}
                             {totalCheckCount > 0 && (
                               <>
                                 <span className="opacity-35">·</span>
@@ -1980,40 +1964,82 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                               </>
                             )}
                           </div>
-
-                          {totalCheckCount > 0 && !isSelected && (
-                            <div className="mt-1.5 h-1 w-32 overflow-hidden rounded-full bg-blue-950/10 dark:bg-sky-200/15">
-                              <div
-                                className="h-full rounded-full transition-[width]"
-                                style={{
-                                  width: `${Math.round((doneCount / totalCheckCount) * 100)}%`,
-                                  backgroundColor: accentBarColor,
-                                }}
-                              />
-                            </div>
-                          )}
                         </button>
-                      </div>
 
-                      {/* Top-right StatusPill + Quick Actions */}
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <StatusPill status={pillStatus} compact />
-
-                        {onStartFocusSession && !isDone && task.status === 'active' && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <StatusPill status={pillStatus} compact />
                           <button
                             type="button"
-                            onClick={() => handleSafeFocusSession(slot, blockers)}
-                            title="Focus this session now"
-                            className="tactile-press inline-flex min-h-[34px] items-center gap-1 rounded-full bg-blue-600 px-2.5 text-[11px] font-bold text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              haptics.tick();
+                              setSelectedSessionId((prev) => (prev === slot.id ? null : slot.id));
+                            }}
+                            aria-expanded={isSelected}
+                            aria-label={isSelected ? `Collapse ${slot.title}` : `Expand ${slot.title}`}
+                            title={isSelected ? 'Collapse session' : 'Expand session'}
+                            className="ios-glass-control tactile-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#0B234A]/75 dark:text-sky-200/85"
                           >
-                            <Play className="h-3 w-3 fill-current" />
-                            <span>Focus</span>
+                            {isSelected ? (
+                              <ChevronUp className="h-4 w-4" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
                           </button>
-                        )}
+                        </div>
+                      </div>
 
-                        {!isQueued ? (
-                          <>
-                            {!isDone && (
+                      {/* Row 2: Schedule info + Progress bar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pl-1">
+                        <div className="min-w-0 text-[11px]">
+                          {!isQueued && entry ? (
+                            <span className="tabular-nums font-semibold text-blue-700 dark:text-cyan-300">
+                              {entry.slot.day} {formatShortDateISO(entry.dateISO)} ·{' '}
+                              {formatTime12h(entry.slot.startTime)}
+                              {isPartial ? ` (${formatDuration(entry.loggedMins)})` : ''}
+                            </span>
+                          ) : (
+                            <span className="font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                              Unscheduled · {formatUsdCompact(cashPreview, true)}
+                            </span>
+                          )}
+                          {isSelected && (
+                            <span className="ml-2 rounded-full bg-blue-600/15 px-2 py-0.5 text-[9.5px] font-bold text-blue-700 dark:text-cyan-300">
+                              Target for →
+                            </span>
+                          )}
+                        </div>
+
+                        {totalCheckCount > 0 && !isSelected && (
+                          <div className="h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-blue-950/10 dark:bg-sky-200/15">
+                            <div
+                              className="h-full rounded-full transition-[width]"
+                              style={{
+                                width: `${Math.round((doneCount / totalCheckCount) * 100)}%`,
+                                backgroundColor: accentBarColor,
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Row 3: Dedicated Quick Actions Bar (never squeezes title) */}
+                      {!isDone && task.status === 'active' && (
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-white/30 pt-2 dark:border-sky-300/12">
+                          {onStartFocusSession && (
+                            <button
+                              type="button"
+                              onClick={() => handleSafeFocusSession(slot, blockers)}
+                              title="Focus this session now"
+                              className="tactile-press mr-auto inline-flex min-h-[32px] items-center gap-1 rounded-full bg-blue-600 px-3 text-[11px] font-bold text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]"
+                            >
+                              <Play className="h-3 w-3 fill-current" />
+                              <span>Focus</span>
+                            </button>
+                          )}
+
+                          {!isQueued ? (
+                            <>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2024,27 +2050,25 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                   );
                                 }}
                                 title="Log partial minutes"
-                                className="tactile-press inline-flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                className="tactile-press inline-flex min-h-[32px] items-center gap-1 rounded-full bg-amber-500/15 px-2.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300"
                               >
-                                <RotateCcw className="h-3.5 w-3.5" />
+                                <RotateCcw className="h-3 w-3" />
+                                <span>Partial</span>
                               </button>
-                            )}
-                            {onUnscheduleSlot && !isDone && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  haptics.tap();
-                                  onUnscheduleSlot(slot.id);
-                                }}
-                                className="ios-glass-control tactile-press inline-flex min-h-[34px] items-center rounded-full px-2.5 text-[10.5px] font-semibold"
-                              >
-                                Unschedule
-                              </button>
-                            )}
-                          </>
-                        ) : (
-                          task.status === 'active' &&
-                          !isDone && (
+                              {onUnscheduleSlot && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    haptics.tap();
+                                    onUnscheduleSlot(slot.id);
+                                  }}
+                                  className="ios-glass-control tactile-press inline-flex min-h-[32px] items-center rounded-full px-2.5 text-[10.5px] font-semibold"
+                                >
+                                  Unschedule
+                                </button>
+                              )}
+                            </>
+                          ) : (
                             <>
                               {onManualSlot && (
                                 <button
@@ -2053,7 +2077,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                     haptics.tap();
                                     onManualSlot(task, orderNum, slot);
                                   }}
-                                  className="ios-glass-control tactile-press inline-flex min-h-[34px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold"
+                                  className="ios-glass-control tactile-press inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold"
                                 >
                                   <Clock className="h-3 w-3" />
                                   <span>Manual</span>
@@ -2065,34 +2089,15 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                   haptics.tap();
                                   onSuggestSlot(task, orderNum, slot);
                                 }}
-                                className={`tactile-press inline-flex min-h-[34px] items-center gap-1 rounded-full bg-gradient-to-r px-3 text-[11px] font-semibold text-white shadow-sm ${computed.stageTheme.ctaGrad}`}
+                                className={`tactile-press inline-flex min-h-[32px] items-center gap-1 rounded-full bg-gradient-to-r px-3 text-[11px] font-semibold text-white shadow-sm ${computed.stageTheme.ctaGrad}`}
                               >
                                 <CalendarPlus className="h-3 w-3" />
                                 <span>Auto</span>
                               </button>
                             </>
-                          )
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            haptics.tick();
-                            setSelectedSessionId((prev) => (prev === slot.id ? null : slot.id));
-                          }}
-                          aria-expanded={isSelected}
-                          aria-label={isSelected ? `Collapse ${slot.title}` : `Expand ${slot.title}`}
-                          title={isSelected ? 'Collapse session' : 'Expand session'}
-                          className="ios-glass-control tactile-press inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#0B234A]/75 dark:text-sky-200/85"
-                        >
-                          {isSelected ? (
-                            <ChevronUp className="h-4 w-4" />
-                          ) : (
-                            <ChevronDown className="h-4 w-4" />
                           )}
-                        </button>
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     {/* Expanded Full Session Editor */}

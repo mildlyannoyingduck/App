@@ -52,11 +52,13 @@ jobs:
       - name: Sync Capacitor assets
         run: npx cap sync android
 
-      - name: Inject native Samsung Galaxy A07 blocker, alarms & v8.0.0 config & icon
+      - name: Generate native app icons from public/pwa-512x512.png & inject v8.0.7 config
         run: |
+          ls -lh public/pwa-512x512.png
           sudo apt-get update -qq
           sudo apt-get install -y -qq python3-pil
           python3 native-android/patch_android.py
+          ls -lh android/app/src/main/res/mipmap-xxxhdpi/ic_launcher*.png
 
       - name: Build Debug APK
         run: |

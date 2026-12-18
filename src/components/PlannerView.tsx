@@ -1843,7 +1843,8 @@ export const PlannerView = memo(function PlannerView({
                     } ${isDragging ? 'z-20 scale-[1.02] ring-2 ring-cyan-400/75' : ''}`}
                     style={{ '--stagger-i': idx } as CSSProperties}
                   >
-                    <div className="flex items-start gap-2.5 sm:gap-3.5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
                       <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
                         <button
                           type="button"
@@ -2027,41 +2028,38 @@ export const PlannerView = memo(function PlannerView({
                                   />
                                 ))}
                               </div>
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                                {dayItems.slice(0, 6).map(({ dayNum, entry }) => (
+                              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[10.5px]">
+                                {dayItems.slice(0, 8).map(({ dayNum, entry }) => (
                                   <span
                                     key={`lbl-${task.id}-${dayNum}`}
-                                    className={`tabular-nums font-semibold ${
+                                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 tabular-nums font-semibold whitespace-nowrap ${
                                       entry?.status === 'completed'
-                                        ? 'text-emerald-700 dark:text-emerald-300'
+                                        ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
                                         : entry?.status === 'overdue'
-                                          ? 'text-orange-700 dark:text-orange-300'
+                                          ? 'border-orange-500/35 bg-orange-500/12 text-orange-700 dark:text-orange-300'
                                           : entry?.isUpNext
-                                            ? 'text-blue-700 dark:text-cyan-300'
+                                            ? 'border-blue-500/35 bg-blue-500/12 text-blue-700 dark:border-cyan-400/35 dark:text-cyan-300'
                                             : entry?.status === 'queued'
-                                              ? 'text-[#0B234A]/65 dark:text-sky-200/65'
+                                              ? 'border-slate-400/25 bg-white/30 text-[#0B234A]/65 dark:border-sky-300/15 dark:bg-sky-950/30 dark:text-sky-200/65'
                                               : entry
-                                                ? 'text-[#0B234A]/80 dark:text-sky-100/85'
-                                                : 'text-[#0B234A]/50 dark:text-sky-200/55'
+                                                ? 'border-blue-500/20 bg-white/40 text-[#0B234A]/80 dark:border-sky-300/20 dark:bg-sky-950/35 dark:text-sky-100/85'
+                                                : 'border-slate-400/20 bg-transparent text-[#0B234A]/50 dark:text-sky-200/55'
                                     }`}
                                   >
                                     {entry?.status === 'completed' && (
-                                      <Check className="mr-0.5 inline h-3 w-3 stroke-[2.5]" />
+                                      <Check className="h-2.5 w-2.5 shrink-0 stroke-[2.75]" />
                                     )}
-                                    S{dayNum}
-                                    {entry?.slot.title
-                                      ? `: ${entry.slot.title.length > 16 ? `${entry.slot.title.slice(0, 16)}…` : entry.slot.title}`
-                                      : ''}
-                                    {entry?.status === 'queued'
-                                      ? ' (Queued)'
-                                      : entry?.dateISO
-                                        ? ` (${formatShortDateISO(entry.dateISO)})`
-                                        : ''}
+                                    <span>S{dayNum}</span>
+                                    {entry?.status === 'queued' ? (
+                                      <span className="opacity-70">Queued</span>
+                                    ) : entry?.dateISO ? (
+                                      <span className="opacity-80">{formatShortDateISO(entry.dateISO)}</span>
+                                    ) : null}
                                   </span>
                                 ))}
-                                {dayItems.length > 6 && (
-                                  <span className="tabular-nums text-[#0B234A]/60 dark:text-sky-200/65">
-                                    +{dayItems.length - 6} more
+                                {dayItems.length > 8 && (
+                                  <span className="shrink-0 tabular-nums px-1 text-[#0B234A]/60 dark:text-sky-200/65">
+                                    +{dayItems.length - 8}
                                   </span>
                                 )}
                               </div>
@@ -2111,8 +2109,9 @@ export const PlannerView = memo(function PlannerView({
                           </p>
                         )}
                       </button>
+                      </div>
 
-                      <div className="flex shrink-0 flex-col items-end gap-2">
+                      <div className="flex shrink-0 flex-row-reverse items-center justify-between gap-2 border-t border-white/30 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0 dark:border-sky-300/12">
                         <div className="flex items-center gap-1.5">
                           {visibleTasks.length > 1 && (
                             <div className="hidden items-center gap-0.5 sm:flex">
