@@ -161,8 +161,6 @@ def patch_manifest() -> None:
     tree = ET.parse(MANIFEST_PATH)
     root = tree.getroot()
 
-    root.set("{http://www.w3.org/2000/xmlns/}tools", "http://schemas.android.com/tools")
-
     permissions = [
         "android.permission.PACKAGE_USAGE_STATS",
         "android.permission.SYSTEM_ALERT_WINDOW",

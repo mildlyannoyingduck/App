@@ -55,8 +55,7 @@ jobs:
       - name: Generate native app icons from public/pwa-512x512.png & inject v8.0.7 config
         run: |
           ls -lh public/pwa-512x512.png
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-pil
+          python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
           python3 native-android/patch_android.py
           ls -lh android/app/src/main/res/mipmap-xxxhdpi/ic_launcher*.png
 
