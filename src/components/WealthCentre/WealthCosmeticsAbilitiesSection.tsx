@@ -70,13 +70,13 @@ export function WealthCosmeticsAbilitiesSection({
   return (
     <div className="min-w-0 w-full space-y-4 sm:space-y-5">
       {/* Executive Capabilities */}
-      <div className="ios-glass ios-glass-prism-rim min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
+      <div className="wealth-card min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
         <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <h2 className="font-brand min-w-0 truncate text-base font-bold text-[#07142B] dark:text-white">
               Executive Capabilities & Focus Gear
             </h2>
-            <p className="break-words text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+            <p className="break-words text-xs font-medium text-[#0B234A]/65 dark:text-sky-200/70">
               Acquire study utilities with virtual cash — zero interference with your study views.
             </p>
           </div>
@@ -96,7 +96,7 @@ export function WealthCosmeticsAbilitiesSection({
             return (
               <div
                 key={ab.id}
-                className="ios-glass-tile flex min-w-0 w-full flex-col justify-between overflow-hidden rounded-[22px] p-3.5"
+                className="wealth-tile flex min-w-0 w-full flex-col justify-between overflow-hidden rounded-[22px] p-3.5"
               >
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-start justify-between gap-2">
@@ -126,7 +126,7 @@ export function WealthCosmeticsAbilitiesSection({
                   </p>
                 </div>
 
-                <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-white/35 pt-3 dark:border-sky-300/15">
+                <div className="wealth-hairline-divider mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t pt-3">
                   {!unlocked ? (
                     <>
                       <WealthAmount
@@ -143,7 +143,7 @@ export function WealthCosmeticsAbilitiesSection({
                           haptics.success();
                           onUnlockAbility(ab.id);
                         }}
-                        className="tactile-press rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 whitespace-nowrap"
+                        className="wealth-cta-primary tactile-press rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
                       >
                         Unlock ({formatUsdFull(costUsd)})
                       </button>
@@ -208,7 +208,7 @@ export function WealthCosmeticsAbilitiesSection({
       </div>
 
       {/* Tactical Reserve Consumables */}
-      <div className="ios-glass ios-glass-prism-rim min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
+      <div className="wealth-card min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
         <h3 className="font-brand mb-3 text-sm font-bold text-[#07142B] dark:text-white">
           Consumable Waivers & Boosters
         </h3>
@@ -224,7 +224,7 @@ export function WealthCosmeticsAbilitiesSection({
             return (
               <div
                 key={g.id}
-                className="ios-glass-tile flex min-w-0 w-full flex-col justify-between overflow-hidden rounded-[22px] p-3.5"
+                className="wealth-tile flex min-w-0 w-full flex-col justify-between overflow-hidden rounded-[22px] p-3.5"
               >
                 <div className="min-w-0">
                   <div className="flex min-w-0 items-center justify-between gap-2">
@@ -239,7 +239,7 @@ export function WealthCosmeticsAbilitiesSection({
                   <p className="mt-1 break-words text-xs text-[#0B234A]/75 dark:text-sky-200/75">{g.description}</p>
                 </div>
 
-                <div className="mt-3 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-white/35 pt-3 dark:border-sky-300/15">
+                <div className="wealth-hairline-divider mt-3 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t pt-3">
                   {g.id === 'scholar_hourglass' && charges > 0 && !rushActive && (
                     <button
                       type="button"
@@ -259,7 +259,7 @@ export function WealthCosmeticsAbilitiesSection({
                       haptics.success();
                       onBuyGear(g.id);
                     }}
-                    className="tactile-press rounded-full bg-blue-600 px-3.5 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 whitespace-nowrap"
+                    className="wealth-cta-primary tactile-press rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 whitespace-nowrap"
                   >
                     {charges >= g.maxCharges ? 'At Max Capacity' : `Buy (${formatUsdFull(costUsd)})`}
                   </button>
@@ -271,10 +271,10 @@ export function WealthCosmeticsAbilitiesSection({
       </div>
 
       {/* Ring Skins, Crest Frames & Vault Artifacts */}
-      <div className="ios-glass ios-glass-prism-rim min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
+      <div className="wealth-card min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <Sparkles className="h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-300" />
+            <Sparkles className="wealth-gold-text h-4 w-4 shrink-0" />
             <h3 className="font-brand min-w-0 truncate text-sm font-bold text-[#07142B] dark:text-white">
               Cosmetics, Ring Skins & Desk Relics
             </h3>
@@ -285,7 +285,7 @@ export function WealthCosmeticsAbilitiesSection({
               haptics.tick();
               onOpenAppearance();
             }}
-            className="shrink-0 text-xs font-semibold text-blue-600 hover:underline dark:text-cyan-300 whitespace-nowrap"
+            className="wealth-gold-text shrink-0 text-xs font-semibold hover:underline whitespace-nowrap"
           >
             Open Appearance Studio
           </button>
@@ -293,7 +293,7 @@ export function WealthCosmeticsAbilitiesSection({
 
         <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-3">
           {/* Ring Skins */}
-          <div className="ios-glass-tile space-y-2 rounded-[22px] p-3.5">
+          <div className="wealth-tile space-y-2 rounded-[22px] p-3.5">
             <div className="font-brand text-xs font-bold text-[#07142B] dark:text-white">
               Progress Ring Skins
             </div>
@@ -340,7 +340,7 @@ export function WealthCosmeticsAbilitiesSection({
           </div>
 
           {/* Crest Frames */}
-          <div className="ios-glass-tile space-y-2 rounded-[22px] p-3.5">
+          <div className="wealth-tile space-y-2 rounded-[22px] p-3.5">
             <div className="font-brand text-xs font-bold text-[#07142B] dark:text-white">
               Emblem Crest Frames
             </div>
@@ -387,7 +387,7 @@ export function WealthCosmeticsAbilitiesSection({
           </div>
 
           {/* Desk Relics */}
-          <div className="ios-glass-tile space-y-2 rounded-[22px] p-3.5">
+          <div className="wealth-tile space-y-2 rounded-[22px] p-3.5">
             <div className="font-brand text-xs font-bold text-[#07142B] dark:text-white">
               Desk Relics
             </div>

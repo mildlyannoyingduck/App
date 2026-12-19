@@ -1973,7 +1973,7 @@ export const DayView = memo(function DayView({
         className="animate-card-cascade mt-4 grid touch-pan-y grid-cols-1 items-stretch gap-4 lg:grid-cols-12"
         style={{ '--stagger-i': 1 } as React.CSSProperties}
       >
-        <section className="ios-glass-hero ios-glass-prism-rim relative flex flex-col justify-between gap-4 overflow-hidden rounded-[34px] p-5 sm:p-6 lg:col-span-7">
+        <section className="atelier-stage relative flex flex-col justify-between gap-4 rounded-[38px] p-5 sm:p-6 lg:col-span-7">
           {justCompletedId && effectiveStudio.completionFx === 'aurora' && (
             <span
               aria-hidden="true"
@@ -2060,7 +2060,7 @@ export const DayView = memo(function DayView({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="6"
-                    className="text-blue-500/15 dark:text-sky-300/15"
+                    className="text-[#0B234A]/14 dark:text-white/15"
                   />
                   <circle
                     cx="38"
@@ -2072,7 +2072,7 @@ export const DayView = memo(function DayView({
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
                     strokeDashoffset={activeRingOffset}
-                    className="transition-[stroke-dashoffset] duration-600 ease-[cubic-bezier(0.22,1.06,0.36,1)]"
+                    className="transition-[stroke-dashoffset] duration-600 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   />
                   {clampedCompletionPct > 0 && (
                     <>
@@ -2100,7 +2100,7 @@ export const DayView = memo(function DayView({
                   value={activeTelemetry.completionPct}
                   suffix="%"
                   durationMs={460}
-                  className="tabular-nums absolute text-base font-bold text-[#07142B] dark:text-white"
+                  className="tabular-nums absolute text-lg font-extrabold text-[#07142B] dark:text-white"
                 />
               </div>
 
@@ -2109,7 +2109,7 @@ export const DayView = memo(function DayView({
                 className="animate-panel-in min-w-0"
               >
                 {analysisMode === 'weekly' ? (
-                  <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-blue-700 dark:text-cyan-300">
+                  <p className="atelier-eyebrow text-sky-700 dark:text-cyan-300">
                     Kithnuka · {formatWeekRange(currentWeekDays[0].dateISO)}
                   </p>
                 ) : (
@@ -2122,11 +2122,11 @@ export const DayView = memo(function DayView({
                         setSelectedDayOffset((d) => Math.max(-30, d - 1));
                       }}
                       aria-label="Previous day analysis"
-                      className="tactile-press inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15 text-blue-700 disabled:opacity-35 dark:bg-sky-400/15 dark:text-cyan-300"
+                      className="tactile-press inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/75 bg-white/60 text-sky-800 shadow-sm disabled:opacity-35 dark:border-white/15 dark:bg-white/12 dark:text-cyan-200"
                     >
                       <ChevronLeft className="h-3.5 w-3.5" />
                     </button>
-                    <p className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-blue-700 dark:text-cyan-300">
+                    <p className="atelier-eyebrow text-sky-700 dark:text-cyan-300">
                       {selectedDayOffset === 0
                         ? `Today · ${formatShortDateISO(selectedDateISO)}`
                         : selectedDayOffset === -1
@@ -2141,14 +2141,14 @@ export const DayView = memo(function DayView({
                         setSelectedDayOffset((d) => Math.min(0, d + 1));
                       }}
                       aria-label="Next day analysis"
-                      className="tactile-press inline-flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/15 text-blue-700 disabled:opacity-35 dark:bg-sky-400/15 dark:text-cyan-300"
+                      className="tactile-press inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/75 bg-white/60 text-sky-800 shadow-sm disabled:opacity-35 dark:border-white/15 dark:bg-white/12 dark:text-cyan-200"
                     >
                       <ChevronRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
 
-                <h2 className="tabular-nums mt-0.5 text-xl font-bold tracking-tight text-[#07142B] dark:text-white">
+                <h2 className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight text-[#07142B] dark:text-white sm:text-[28px]">
                   <RollingNumber
                     value={activeTelemetry.studiedMins}
                     durationMs={460}
@@ -2157,7 +2157,7 @@ export const DayView = memo(function DayView({
                     }
                   />
                 </h2>
-                <p className="tabular-nums mt-0.5 text-xs text-[#0B234A]/72 dark:text-sky-100/80">
+                <p className="tabular-nums mt-0.5 text-xs text-[#0B234A]/72 dark:text-sky-100/75">
                   {activeTelemetry.doneSlots}/{activeTelemetry.totalSlots} slots done ·{' '}
                   {activeTelemetry.plannedMins > 0
                     ? `${formatDuration(activeTelemetry.plannedMins)} planned`
@@ -2185,9 +2185,9 @@ export const DayView = memo(function DayView({
                   haptics.tap();
                   onOpenAbilities();
                 }}
-                className="ios-glass-control tactile-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#07142B] dark:text-sky-50"
+                className="atelier-stage-subtle tactile-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-[#07142B] dark:text-white"
               >
-                <Flame className="h-3.5 w-3.5 text-orange-500" />
+                <Flame className="h-3.5 w-3.5 text-amber-500 dark:text-amber-400" />
                 <RollingNumber
                   value={progression.streakDays}
                   suffix="d Streak"
@@ -2210,10 +2210,10 @@ export const DayView = memo(function DayView({
                   haptics.tap();
                   onOpenBlockerPreview();
                 }}
-                className={`ios-glass-control inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold transition-transform duration-100 active:scale-95 ${
+                className={`atelier-stage-subtle tactile-press inline-flex min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold ${
                   rushLive || activeLock.active
                     ? 'text-emerald-700 dark:text-emerald-300'
-                    : 'text-[#07142B] dark:text-sky-50'
+                    : 'text-[#0B234A] dark:text-sky-100'
                 }`}
               >
                 {rushLive ? <Zap className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
@@ -2228,27 +2228,27 @@ export const DayView = memo(function DayView({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] border-t border-white/40 pt-3 dark:border-sky-300/15">
-            <span className="font-medium text-[#0B234A]/72 dark:text-sky-100/78">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#0B234A]/10 pt-3 text-[11px] dark:border-white/12">
+            <span className="font-medium text-[#0B234A]/72 dark:text-sky-100/72">
               {activeGrade.contextNote}
             </span>
-            <span className="tabular-nums font-bold text-blue-700 dark:text-cyan-300">
+            <span className="tabular-nums font-bold text-sky-700 dark:text-cyan-300">
               {activeGrade.nextLetter
                 ? `${formatDuration(activeGrade.minsToNext)} to Grade ${activeGrade.nextLetter}`
                 : 'Top Grade S Reached'}
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 border-t border-white/40 pt-3 dark:border-sky-300/15 sm:grid-cols-2">
-            <div className="ios-glass-tile rounded-[20px] px-3.5 py-2.5">
+          <div className="grid grid-cols-1 gap-3 border-t border-[#0B234A]/10 pt-3 sm:grid-cols-2 dark:border-white/12">
+            <div className="atelier-stage-subtle rounded-[24px] px-3.5 py-2.5">
               <div className="flex flex-wrap items-center justify-between gap-1 text-[11px] font-semibold">
-                <span className="text-[#0B234A]/75 dark:text-sky-200/80">Subject Balance</span>
-                <span className="tabular-nums text-blue-700 dark:text-cyan-300">
+                <span className="text-[#0B234A]/72 dark:text-sky-100/75">Subject Balance</span>
+                <span className="tabular-nums text-sky-700 dark:text-cyan-300">
                   Classes {activeTelemetry.classStudiedMins > 0 ? formatDuration(activeTelemetry.classStudiedMins) : '0m'} · Study{' '}
                   {activeTelemetry.selfStudiedMins > 0 ? formatDuration(activeTelemetry.selfStudiedMins) : '0m'}
                 </span>
               </div>
-              <div className="liquid-fill-wave mt-2 flex h-2 overflow-hidden rounded-full bg-blue-500/15 dark:bg-sky-300/15">
+              <div className="liquid-fill-wave mt-2 flex h-2 overflow-hidden rounded-full bg-[#0B234A]/10 dark:bg-white/12">
                 <div
                   style={{
                     width: `${
@@ -2259,7 +2259,7 @@ export const DayView = memo(function DayView({
                         : 50
                     }%`,
                   }}
-                  className="liquid-bar h-full bg-blue-600 dark:bg-blue-400"
+                  className="liquid-bar h-full bg-blue-500 dark:bg-blue-400"
                 />
                 <div
                   style={{
@@ -2289,11 +2289,11 @@ export const DayView = memo(function DayView({
               </div>
               {activeTelemetry.schoolStudiedMins > 0 && (
                 <div className="mt-1.5 flex items-center justify-between text-[10.5px] font-semibold">
-                  <span className="inline-flex items-center gap-1.5 text-blue-800 dark:text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
                     <span className="school-bar-gradient inline-block h-2 w-2 rounded-full" />
                     <span>School Hours</span>
                   </span>
-                  <span className="tabular-nums font-bold text-blue-800 dark:text-amber-300">
+                  <span className="tabular-nums font-bold text-amber-700 dark:text-amber-300">
                     {formatDuration(activeTelemetry.schoolStudiedMins)}
                   </span>
                 </div>
@@ -2319,14 +2319,14 @@ export const DayView = memo(function DayView({
                       : 0;
                 return (
                   <div key={subj} className="flex items-center gap-2 text-[11px]">
-                    <span className={`w-10 shrink-0 font-bold ${meta.text}`}>{meta.short}</span>
-                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-blue-500/15 dark:bg-sky-300/15">
+                    <span className="w-10 shrink-0 font-bold text-[#07142B] dark:text-white">{meta.short}</span>
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#0B234A]/10 dark:bg-white/14">
                       <div
                         style={{ width: `${pct}%` }}
                         className={`liquid-bar h-full rounded-full ${meta.bar}`}
                       />
                     </div>
-                    <span className="tabular-nums w-20 text-right text-[#0B234A]/72 dark:text-sky-200/75">
+                    <span className="tabular-nums w-20 text-right text-[#0B234A]/72 dark:text-sky-100/75">
                       {stat.planned > 0
                         ? `${stat.done > 0 ? formatDuration(stat.done) : '0m'}/${formatDuration(stat.planned)}`
                         : stat.done > 0
@@ -2358,8 +2358,8 @@ export const DayView = memo(function DayView({
                   <span
                     className={`block h-1.5 rounded-full transition-[width,background-color] duration-200 ${
                       isSelected
-                        ? 'w-5 studio-accent-bar'
-                        : 'w-1.5 bg-blue-600/25 dark:bg-sky-200/25'
+                        ? 'w-6 bg-sky-600 dark:bg-cyan-300'
+                        : 'w-1.5 bg-[#0B234A]/22 dark:bg-white/25'
                     }`}
                   />
                 </button>
@@ -2369,7 +2369,7 @@ export const DayView = memo(function DayView({
         </section>
 
         {/* Weekly / Daily Productivity Summary + Grind Duel + History Modal Trigger */}
-        <section className="ios-glass flex flex-col justify-between rounded-[34px] p-5 lg:col-span-5">
+        <section className="atelier-panel flex flex-col justify-between rounded-[34px] p-5 lg:col-span-5">
           <div
             key={analysisMode === 'weekly' ? 'summary-weekly' : `summary-daily-${selectedDateISO}`}
             className="animate-panel-in flex flex-1 flex-col justify-between gap-3"
@@ -4193,7 +4193,7 @@ export const DayView = memo(function DayView({
         className="animate-card-cascade mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12"
         style={{ '--stagger-i': 3 } as React.CSSProperties}
       >
-        <section className="ios-glass rounded-[34px] p-5 lg:col-span-7">
+        <section className="atelier-panel rounded-[34px] p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-blue-600 dark:text-cyan-300" />
@@ -4395,7 +4395,7 @@ export const DayView = memo(function DayView({
                   haptics.tick();
                   onOpenWeeklyFocusSuggest();
                 }}
-                className="ios-glass-control min-h-[38px] rounded-full px-3.5 text-xs font-semibold text-[#07142B] transition-transform duration-100 active:scale-95 dark:text-sky-100"
+                className="ios-glass-control tactile-press min-h-[38px] rounded-full px-3.5 text-xs font-semibold text-[#07142B] dark:text-sky-100"
               >
                 Options
               </button>
@@ -4410,7 +4410,7 @@ export const DayView = memo(function DayView({
                     weeklySelfStudyFocus.primaryTask.durationMins,
                   );
                 }}
-                className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm transition-transform duration-100 active:scale-95 dark:bg-blue-500"
+                className="tactile-press inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-sm dark:bg-blue-500"
               >
                 <CalendarPlus className="h-3.5 w-3.5" />
                 <span>Schedule ({formatDuration(weeklySelfStudyFocus.primaryTask.durationMins)})</span>

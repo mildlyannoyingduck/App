@@ -130,9 +130,9 @@ export const LiquidSwitch = memo(function LiquidSwitch({
       <span
         style={{
           transform: `${checked ? 'translate3d(22px, 0, 0)' : 'translate3d(0, 0, 0)'} ${
-            stretching ? 'scale(1.26, 0.86)' : 'scale(1, 1)'
+            stretching ? 'scale(1.12, 0.94)' : 'scale(1, 1)'
           }`,
-          transition: 'transform 340ms cubic-bezier(0.32, 1.38, 0.56, 1)',
+          transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
         className="relative h-5 w-5 rounded-full bg-gradient-to-b from-white via-sky-50 to-sky-100 shadow-[0_3px_10px_rgba(7,20,43,0.34),inset_0_1.5px_0_rgba(255,255,255,1),inset_0_-1.5px_2px_rgba(59,130,246,0.28)] will-change-transform"
       >
@@ -198,11 +198,11 @@ export function LiquidSegmentedControl<T extends string>({
         style={{
           width: `calc((100% - 8px) / ${count})`,
           transform: stretching
-            ? `translate3d(${activeIdx * 100}%, 0, 0) scale(1.12, 0.90)`
+            ? `translate3d(${activeIdx * 100}%, 0, 0) scale(1.06, 0.96)`
             : `translate3d(${activeIdx * 100}%, 0, 0) scale(1, 1)`,
-          transition: 'transform 380ms cubic-bezier(0.28, 1.32, 0.5, 1)',
+          transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
-        className={`pointer-events-none absolute bottom-1 left-1 top-1 overflow-hidden rounded-full shadow-[0_6px_16px_rgba(37,99,235,0.32),inset_0_1.5px_0_rgba(255,255,255,0.68),inset_0_-1.5px_2px_rgba(0,0,0,0.16)] will-change-transform ${activeClassName}`}
+        className={`pointer-events-none absolute bottom-1 left-1 top-1 overflow-hidden rounded-full shadow-[0_4px_12px_rgba(37,99,235,0.26),inset_0_1px_0_rgba(255,255,255,0.62)] will-change-transform ${activeClassName}`}
       >
         <span className="pointer-events-none absolute inset-x-1 top-0.5 h-1/2 rounded-full bg-gradient-to-b from-white/40 to-transparent" />
         {glintKey > 0 && (
@@ -387,7 +387,7 @@ export function CrystalSheet({
     }
     if (panelRef.current) {
       panelRef.current.style.transition =
-        'transform 360ms cubic-bezier(0.22, 1.16, 0.36, 1)';
+        'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)';
       panelRef.current.style.transform = '';
     }
   };

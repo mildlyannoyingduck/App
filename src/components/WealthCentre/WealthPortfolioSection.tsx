@@ -40,8 +40,8 @@ export function WealthPortfolioSection({
     <div className="min-w-0 w-full space-y-4 sm:space-y-5">
       {/* Portfolio Valuation Banner */}
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="ios-glass ios-glass-prism-rim rounded-[26px] p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[26px] p-4 sm:p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-sky-200/70">
             Total Appraised Value
           </div>
           <WealthAmount
@@ -52,8 +52,8 @@ export function WealthPortfolioSection({
             secondaryClassName="text-xs text-[#0B234A]/65 dark:text-sky-200/70"
           />
         </div>
-        <div className="ios-glass ios-glass-prism-rim rounded-[26px] p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[26px] p-4 sm:p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-sky-200/70">
             Acquisition Cost Basis
           </div>
           <WealthAmount
@@ -64,8 +64,8 @@ export function WealthPortfolioSection({
             secondaryClassName="text-xs text-[#0B234A]/65 dark:text-sky-200/70"
           />
         </div>
-        <div className="ios-glass ios-glass-prism-rim rounded-[26px] p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[26px] p-4 sm:p-5">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-amber-200/75">
             Unrealized Valuation Delta
           </div>
           <WealthAmount
@@ -76,7 +76,7 @@ export function WealthPortfolioSection({
             primaryClassName={`font-brand mt-1 text-xl font-bold ${
               netGain >= 0
                 ? 'text-emerald-700 dark:text-emerald-300'
-                : 'text-amber-600 dark:text-amber-300'
+                : 'wealth-gold-text'
             }`}
             secondaryClassName="text-xs text-[#0B234A]/65 dark:text-sky-200/70"
           />
@@ -84,7 +84,7 @@ export function WealthPortfolioSection({
       </div>
 
       {/* Curated Collections */}
-      <div className="ios-glass ios-glass-prism-rim rounded-[30px] p-4 sm:p-5">
+      <div className="wealth-card rounded-[30px] p-4 sm:p-5">
         <h3 className="font-brand mb-3 text-sm font-bold text-[#07142B] dark:text-white">
           Curated Collections (7 Sets)
         </h3>
@@ -93,21 +93,21 @@ export function WealthPortfolioSection({
             const count = wealth.ownedAssets.filter((a) => a.collectionId === col.id).length;
             const pct = Math.min(100, Math.round((count / col.targetCount) * 100));
             return (
-              <div key={col.id} className="ios-glass-tile rounded-[22px] p-3.5">
+              <div key={col.id} className="wealth-tile rounded-[22px] p-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate text-xs font-bold text-[#07142B] dark:text-white">
                     {col.name}
                   </span>
-                  <span className="tabular-nums text-[11px] font-bold text-blue-600 dark:text-cyan-300">
+                  <span className="wealth-gold-text tabular-nums text-[11px] font-bold">
                     {count}/{col.targetCount}
                   </span>
                 </div>
-                <p className="mt-0.5 truncate text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
+                <p className="mt-0.5 truncate text-[11px] text-[#0B234A]/65 dark:text-sky-200/70">
                   {col.description}
                 </p>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-blue-950/12 dark:bg-sky-300/14">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#07142B]/10 dark:bg-white/10">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-400 to-amber-400 transition-all duration-500"
+                    className="liquid-bar h-full rounded-full bg-gradient-to-r from-[#0E3B7D] via-[#0EA5E9] to-[#D4AF37]"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -123,7 +123,7 @@ export function WealthPortfolioSection({
           <p className="font-brand text-base font-bold text-[#07142B] dark:text-white">
             Your Private Garage & Vault Is Empty
           </p>
-          <p className="mt-1 max-w-md text-xs font-medium text-[#0B234A]/75 dark:text-sky-200/75">
+          <p className="mt-1 max-w-md text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
             Every study block, past paper, and weekly payroll grows your Liquid Cash. Visit the Dealership or Luxury Marketplace to acquire real-world vehicles and residences.
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
@@ -133,7 +133,7 @@ export function WealthPortfolioSection({
                 haptics.tick();
                 onNavigateSection('dealership');
               }}
-              className="tactile-press rounded-full bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(37,99,235,0.28)] dark:bg-blue-500 whitespace-nowrap"
+              className="wealth-cta-primary tactile-press rounded-full px-4 py-2 text-xs font-semibold whitespace-nowrap"
             >
               Visit Dealership
             </button>
@@ -143,7 +143,7 @@ export function WealthPortfolioSection({
                 haptics.tick();
                 onNavigateSection('marketplace');
               }}
-              className="ios-glass-tile tactile-press rounded-full px-4 py-2 text-xs font-semibold text-[#07142B] dark:text-white whitespace-nowrap"
+              className="wealth-tile tactile-press rounded-full px-4 py-2 text-xs font-semibold text-[#07142B] dark:text-white whitespace-nowrap"
             >
               Explore Marketplace
             </button>
@@ -157,7 +157,7 @@ export function WealthPortfolioSection({
             return (
               <div
                 key={asset.instanceId}
-                className="ios-glass ios-glass-prism-rim flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] p-3.5"
+                className="perf-catalog-card wealth-card flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] p-3.5"
               >
                 <div className="min-w-0">
                   {asset.kind === 'vehicle' ? (
@@ -196,7 +196,7 @@ export function WealthPortfolioSection({
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-end justify-between gap-2 border-t border-white/40 pt-3 dark:border-sky-300/15">
+                <div className="wealth-hairline-divider mt-3 flex items-end justify-between gap-2 border-t pt-3">
                   <div className="min-w-0 flex-1">
                     <WealthAmount
                       amountUsd={asset.currentValueUsd}
@@ -222,7 +222,7 @@ export function WealthPortfolioSection({
                       haptics.tick();
                       setSelectedAsset(asset);
                     }}
-                    className="tactile-press inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(37,99,235,0.28)] dark:bg-blue-500 whitespace-nowrap"
+                    className="wealth-cta-primary tactile-press inline-flex shrink-0 items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
                   >
                     Manage <ArrowUpRight className="h-3.5 w-3.5" />
                   </button>
@@ -247,7 +247,7 @@ export function WealthPortfolioSection({
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600 dark:text-cyan-300">
+                <p className="wealth-gold-text text-[11px] font-bold uppercase tracking-[0.14em]">
                   Acquired {selectedAsset.purchaseDateISO} · {selectedAsset.category}
                 </p>
                 <h4 className="font-brand mt-0.5 text-lg font-bold text-[#07142B] dark:text-white">
@@ -267,7 +267,7 @@ export function WealthPortfolioSection({
               </button>
             </div>
 
-            <div className="ios-glass-tile mt-4 space-y-2 rounded-[22px] p-4 text-xs">
+            <div className="wealth-tile mt-4 space-y-2 rounded-[22px] p-4 text-xs">
               <div className="flex justify-between">
                 <span className="text-[#0B234A]/65 dark:text-sky-200/70">Appraised Value</span>
                 <span className="tabular-nums font-bold text-[#07142B] dark:text-white">

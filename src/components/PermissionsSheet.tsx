@@ -303,7 +303,7 @@ export function PermissionsSheet({
               <button
                 type="button"
                 onClick={() => handleGrant(item.id)}
-                className={`min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-semibold transition-transform duration-100 active:scale-95 ${
+                className={`tactile-press min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-semibold ${
                   item.granted
                     ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                     : 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
@@ -323,7 +323,7 @@ export function PermissionsSheet({
             <button
               type="button"
               onClick={onClose}
-              className="ios-glass-control min-h-[46px] rounded-full px-4 text-xs font-semibold text-[#0B234A]/80 transition-transform duration-100 active:scale-95 dark:text-sky-100"
+              className="ios-glass-control tactile-press min-h-[46px] rounded-full px-4 text-xs font-semibold text-[#0B234A]/80 dark:text-sky-100"
             >
               Skip for now
             </button>
@@ -331,7 +331,7 @@ export function PermissionsSheet({
               <button
                 type="button"
                 onClick={() => handleGrant(nextMissing.id)}
-                className="min-h-[46px] flex-1 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 transition-transform duration-100 active:scale-95 dark:bg-blue-500"
+                className="tactile-press min-h-[46px] flex-1 rounded-full bg-blue-600 px-4 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 dark:bg-blue-500"
               >
                 Allow {nextMissing.title}
               </button>
@@ -344,7 +344,7 @@ export function PermissionsSheet({
               haptics.success();
               onClose();
             }}
-            className="min-h-[46px] w-full rounded-full bg-emerald-600 text-xs font-semibold text-white shadow-lg shadow-emerald-600/25 transition-transform duration-100 active:scale-95 dark:bg-emerald-500"
+            className="tactile-press min-h-[46px] w-full rounded-full bg-emerald-600 text-xs font-semibold text-white shadow-lg shadow-emerald-600/25 dark:bg-emerald-500"
           >
             Done · Start Using This Week
           </button>

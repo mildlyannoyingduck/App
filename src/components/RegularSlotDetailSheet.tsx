@@ -821,7 +821,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
               type="button"
               onClick={handleAddItem}
               disabled={!newCheckText.trim()}
-              className="inline-flex min-h-[42px] items-center gap-1 whitespace-nowrap rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white transition-transform duration-100 active:scale-95 disabled:opacity-40 dark:bg-blue-500"
+              className="tactile-press inline-flex min-h-[42px] items-center gap-1 whitespace-nowrap rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white disabled:opacity-40 dark:bg-blue-500"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Add</span>

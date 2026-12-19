@@ -1,3 +1,4 @@
+import { memo, useId } from 'react';
 import { VehicleCategory } from '../../types';
 import { formatUsdCompact } from '../../utils/exchangeRate';
 
@@ -118,7 +119,7 @@ function getBodyPath(shape: BodySilhouette): {
   }
 }
 
-export function VehicleIllustration({
+export const VehicleIllustration = memo(function VehicleIllustration({
   brand,
   model,
   year,
@@ -128,6 +129,8 @@ export function VehicleIllustration({
   compact = false,
   className = '',
 }: VehicleIllustrationProps) {
+  const uid = useId().replace(/:/g, '');
+  const gradId = `car-body-${uid}`;
   const shape = mapCategoryToSilhouette(category);
   const spec = getBodyPath(shape);
 
@@ -137,10 +140,10 @@ export function VehicleIllustration({
         compact ? 'p-3' : 'p-4'
       } ${className}`}
     >
-      {/* Subtle studio lighting sweep */}
+      {/* GPU-free studio lighting glow */}
       <div
-        className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full opacity-25 blur-2xl"
-        style={{ background: accentColor }}
+        className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full opacity-30"
+        style={{ background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)` }}
       />
       <div
         className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 opacity-20"
@@ -164,7 +167,7 @@ export function VehicleIllustration({
         aria-label={`${year} ${brand} ${model} studio silhouette`}
       >
         <defs>
-          <linearGradient id={`car-body-${shape}-${brand.replace(/\W/g, '')}`} x1="0" y1="0" x2="1" y2="1">
+          <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stopColor="#F8FAFC" stopOpacity="0.92" />
             <stop offset="55%" stopColor="#CBD5E1" stopOpacity="0.72" />
             <stop offset="100%" stopColor={accentColor} stopOpacity="0.88" />
@@ -181,7 +184,7 @@ export function VehicleIllustration({
         {/* Main sculpted body */}
         <path
           d={spec.body}
-          fill={`url(#car-body-${shape}-${brand.replace(/\W/g, '')})`}
+          fill={`url(#${gradId})`}
           stroke="rgba(255,255,255,0.45)"
           strokeWidth="1.2"
           strokeLinejoin="round"
@@ -217,4 +220,4 @@ export function VehicleIllustration({
       </svg>
     </div>
   );
-}
+});

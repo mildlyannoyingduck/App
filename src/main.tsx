@@ -10,6 +10,7 @@ import {
 import {
   applyA07PerfClass,
   applyGlassTransparencyVars,
+  detectAndApplyAndroidWebViewClass,
 } from './utils/transparency';
 
 interface BoundaryState {
@@ -110,6 +111,7 @@ try {
   document.documentElement.style.colorScheme = initialDark ? 'dark' : 'light';
   applyGlassTransparencyVars(loadGlassTransparency());
   applyA07PerfClass(loadCalmBackdrop());
+  detectAndApplyAndroidWebViewClass();
 } catch {
   document.documentElement.classList.add('dark');
   document.documentElement.style.colorScheme = 'dark';

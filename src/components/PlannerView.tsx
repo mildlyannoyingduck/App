@@ -1158,47 +1158,47 @@ export const PlannerView = memo(function PlannerView({
 
       {/* Executive Subject Momentum Bento Deck */}
       <section className="mt-4 grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-        <div className="ios-glass-strong flex flex-col justify-between rounded-[32px] p-5 lg:col-span-5">
+        <div className="atelier-stage flex flex-col justify-between rounded-[38px] p-5 sm:p-6 lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-700/80 dark:text-cyan-300/85">
+              <p className="atelier-eyebrow text-sky-700 dark:text-cyan-300">
                 Cumulative Effort
               </p>
-              <p className="tabular-nums mt-1 text-3xl font-bold tracking-tight text-[#07142B] dark:text-white">
+              <p className="tabular-nums mt-1.5 text-3xl font-extrabold tracking-tight text-[#07142B] dark:text-white">
                 {formatDuration(totalInvestedMinutesAll)}
               </p>
-              <p className="mt-0.5 text-xs text-[#0B234A]/70 dark:text-sky-200/75">
+              <p className="mt-0.5 text-xs text-[#0B234A]/70 dark:text-sky-100/72">
                 Logged across active &amp; archived study tasks
               </p>
             </div>
             <div className="text-right tabular-nums">
-              <p className="text-[11px] font-medium text-[#0B234A]/65 dark:text-sky-200/70">
+              <p className="atelier-eyebrow text-[#0B234A]/55 dark:text-sky-200/60">
                 Upcoming
               </p>
-              <p className="text-lg font-bold text-blue-700 dark:text-cyan-300">
+              <p className="mt-1 text-lg font-extrabold text-sky-700 dark:text-cyan-300">
                 {formatDuration(totalScheduledMinutesAll)}
               </p>
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/40 pt-3.5 text-center dark:border-sky-300/18">
+          <div className="mt-5 grid grid-cols-3 divide-x divide-[#0B234A]/10 border-t border-[#0B234A]/10 pt-4 text-center dark:divide-white/12 dark:border-white/12">
             <div>
-              <p className="tabular-nums text-lg font-bold text-[#07142B] dark:text-white">
+              <p className="tabular-nums text-xl font-extrabold text-[#07142B] dark:text-white">
                 {activeTasksCount}
               </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">Active Queue</p>
+              <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-100/68">Active Queue</p>
             </div>
             <div>
-              <p className="tabular-nums text-lg font-bold text-orange-600 dark:text-orange-300">
+              <p className="tabular-nums text-xl font-extrabold text-amber-600 dark:text-amber-300">
                 {needsSlotCount}
               </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">Unscheduled</p>
+              <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-100/68">Unscheduled</p>
             </div>
             <div>
-              <p className="tabular-nums text-lg font-bold text-emerald-700 dark:text-emerald-300">
+              <p className="tabular-nums text-xl font-extrabold text-emerald-600 dark:text-emerald-300">
                 {completedTasksCount}
               </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">Completed</p>
+              <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-100/68">Completed</p>
             </div>
           </div>
         </div>
@@ -1458,7 +1458,7 @@ export const PlannerView = memo(function PlannerView({
                             haptics.tap();
                             setInspectTaskId(linkedSeries.id);
                           }}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-transform duration-100 active:scale-95 dark:bg-blue-500 whitespace-nowrap"
+                          className="tactile-press inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm dark:bg-blue-500 whitespace-nowrap"
                         >
                           <BookOpen className="h-3.5 w-3.5" />
                           <span>Open Series</span>
@@ -1468,7 +1468,7 @@ export const PlannerView = memo(function PlannerView({
                       <button
                         type="button"
                         onClick={() => handleOpenCreate(unit.subject, unit.id, 'task')}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-transform duration-100 active:scale-95 dark:bg-blue-500 whitespace-nowrap"
+                        className="tactile-press inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm dark:bg-blue-500 whitespace-nowrap"
                       >
                         <BookOpen className="h-3.5 w-3.5" />
                         <span>Start Series</span>
@@ -1482,9 +1482,9 @@ export const PlannerView = memo(function PlannerView({
         </section>
       ) : (
         <>
-          {/* Filter Controls */}
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="ios-glass relative flex flex-wrap items-center gap-1 rounded-full p-1">
+          {/* Filter Controls — Single-Row Liquid Glass Scroll Capsules */}
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="ios-glass no-scrollbar relative flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto rounded-full p-1">
               {(
                 [
                   { id: 'active', label: `Active (${activeTasksCount})` },
@@ -1503,23 +1503,29 @@ export const PlannerView = memo(function PlannerView({
                       haptics.tick();
                       setFilterTab(tab.id);
                     }}
-                    className={`min-h-[34px] rounded-full px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
+                    className={`tactile-press relative min-h-[34px] shrink-0 overflow-hidden rounded-full px-3.5 text-xs font-semibold transition-all duration-200 whitespace-nowrap ${
                       active
                         ? tab.id === 'homework'
-                          ? 'bg-amber-500 text-white shadow-sm'
+                          ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-white shadow-[0_6px_16px_rgba(245,158,11,0.34),inset_0_1.5px_0_rgba(255,255,255,0.65)]'
                           : tab.id === 'standalone'
-                            ? 'bg-cyan-600 text-white shadow-sm dark:bg-cyan-500 dark:text-[#04143B]'
-                            : 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                        : 'text-[#0B234A]/75 dark:text-sky-200/80'
+                            ? 'bg-gradient-to-b from-cyan-500 to-sky-600 text-white shadow-[0_6px_16px_rgba(6,182,212,0.34),inset_0_1.5px_0_rgba(255,255,255,0.65)] dark:from-cyan-400 dark:to-sky-500 dark:text-[#04143B]'
+                            : 'bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-[0_6px_16px_rgba(37,99,235,0.34),inset_0_1.5px_0_rgba(255,255,255,0.65)] dark:from-blue-400 dark:to-blue-600'
+                        : 'text-[#0B234A]/78 hover:bg-white/35 dark:text-sky-200/80 dark:hover:bg-white/10'
                     }`}
                   >
-                    {tab.label}
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[42%] rounded-full bg-gradient-to-b from-white/45 to-transparent"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div className="ios-glass relative flex flex-wrap items-center gap-1 rounded-full p-1">
+            <div className="ios-glass no-scrollbar relative flex max-w-full flex-nowrap items-center gap-1 self-start overflow-x-auto rounded-full p-1 sm:self-auto">
               {(['all', 'biology', 'physics', 'chemistry', 'other'] as const).map((sub) => {
                 const active = subjectFilter === sub;
                 const label = sub === 'all' ? 'All' : SUBJECT_META[sub].short;
@@ -1531,13 +1537,19 @@ export const PlannerView = memo(function PlannerView({
                       haptics.tick();
                       setSubjectFilter(sub);
                     }}
-                    className={`min-h-[32px] rounded-full px-3 text-[11px] font-semibold transition-colors duration-150 whitespace-nowrap ${
+                    className={`tactile-press relative min-h-[32px] shrink-0 overflow-hidden rounded-full px-3 text-[11px] font-semibold transition-all duration-200 whitespace-nowrap ${
                       active
-                        ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                        : 'text-[#0B234A]/75 dark:text-sky-200/80'
+                        ? 'bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-[0_6px_16px_rgba(37,99,235,0.32),inset_0_1.5px_0_rgba(255,255,255,0.62)] dark:from-blue-400 dark:to-blue-600'
+                        : 'text-[#0B234A]/78 hover:bg-white/35 dark:text-sky-200/80 dark:hover:bg-white/10'
                     }`}
                   >
-                    {label}
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-x-1 top-0.5 h-[42%] rounded-full bg-gradient-to-b from-white/42 to-transparent"
+                      />
+                    )}
+                    <span className="relative z-10">{label}</span>
                   </button>
                 );
               })}
@@ -1755,7 +1767,7 @@ export const PlannerView = memo(function PlannerView({
                     <button
                       type="button"
                       onClick={() => handleOpenCreate(undefined, undefined, 'homework')}
-                      className="min-h-[44px] rounded-full bg-amber-500 px-5 text-xs font-semibold text-white shadow-md shadow-amber-500/25 transition-transform duration-100 active:scale-95"
+                      className="tactile-press min-h-[44px] rounded-full bg-amber-500 px-5 text-xs font-semibold text-white shadow-md shadow-amber-500/25"
                     >
                       Log Class Homework
                     </button>
@@ -1764,7 +1776,7 @@ export const PlannerView = memo(function PlannerView({
                       <button
                         type="button"
                         onClick={() => handleOpenCreate()}
-                        className="min-h-[44px] rounded-full bg-blue-600 px-5 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition-transform duration-100 active:scale-95 dark:bg-blue-500"
+                        className="tactile-press min-h-[44px] rounded-full bg-blue-600 px-5 text-xs font-semibold text-white shadow-md shadow-blue-600/25 dark:bg-blue-500"
                       >
                         Create First Series
                       </button>
@@ -1774,7 +1786,7 @@ export const PlannerView = memo(function PlannerView({
                           haptics.tick();
                           setPlannerMode('units');
                         }}
-                        className="ios-glass-control min-h-[44px] rounded-full px-5 text-xs font-semibold transition-transform duration-100 active:scale-95"
+                        className="ios-glass-control tactile-press min-h-[44px] rounded-full px-5 text-xs font-semibold"
                       >
                         Browse 35 Units
                       </button>
@@ -1838,12 +1850,12 @@ export const PlannerView = memo(function PlannerView({
                     ref={(el) => {
                       cardRefs.current[task.id] = el;
                     }}
-                    className={`animate-card-cascade perf-card rounded-[30px] border p-4 transition-transform duration-150 sm:p-5 ${
+                    className={`animate-card-cascade perf-card rounded-[34px] border p-4 transition-transform duration-150 sm:p-5 ${
                       SUBJECT_GLASS_CARD[task.subject]
                     } ${isDragging ? 'z-20 scale-[1.02] ring-2 ring-cyan-400/75' : ''}`}
                     style={{ '--stagger-i': idx } as CSSProperties}
                   >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
+                    <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
                       <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
                       <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
                         <button
@@ -1897,48 +1909,49 @@ export const PlannerView = memo(function PlannerView({
                         }}
                         className="min-w-0 flex-1 text-left"
                       >
-                        <div className="flex items-start gap-3">
-                          <SeriesRing
-                            size={44}
-                            mini
-                            ringStyle={task.ringStyle ?? studio?.defaultRingStyle ?? 'donut'}
-                            sessionPct={momentum.sessionPct}
-                            checklistPct={momentum.checklistPct}
-                            completedSessions={momentum.completedSessions}
-                            totalSessions={momentum.totalSessions}
-                            accentHex={task.colorTheme || subj.accentHex}
-                          />
+                        <div className="flex items-start gap-2.5">
+                          {(task.ringStyle ?? studio?.defaultRingStyle ?? 'donut') !== 'bar' && (
+                            <SeriesRing
+                              size={42}
+                              mini
+                              ringStyle={task.ringStyle ?? studio?.defaultRingStyle ?? 'donut'}
+                              sessionPct={momentum.sessionPct}
+                              checklistPct={momentum.checklistPct}
+                              completedSessions={momentum.completedSessions}
+                              totalSessions={momentum.totalSessions}
+                              accentHex={task.colorTheme || subj.accentHex}
+                            />
+                          )}
 
                           <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                              <span className={`font-semibold ${subj.text}`}>{subj.name}</span>
-                              <span className="opacity-40">·</span>
-                              <span className={`rounded-full border px-1.5 py-0 text-[9.5px] font-bold ${momentum.rarityColorClass}`}>
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span className={`font-bold ${subj.text}`}>{subj.name}</span>
+                              <span className={`rounded-full border px-2 py-0.5 text-[9.5px] font-bold leading-none ${momentum.rarityColorClass}`}>
                                 {momentum.rarity}
                               </span>
                               {momentum.tMinusLabel && (
                                 <span
-                                  className={`rounded-full px-1.5 py-0 text-[9.5px] font-bold ${
+                                  className={`rounded-full px-2 py-0.5 text-[9.5px] font-bold leading-none ${
                                     momentum.tMinusTone === 'red'
-                                      ? 'bg-rose-500/20 text-rose-700 dark:text-rose-200'
+                                      ? 'bg-rose-500/18 text-rose-700 dark:text-rose-200'
                                       : momentum.tMinusTone === 'amber'
-                                        ? 'bg-amber-500/20 text-amber-700 dark:text-amber-200'
-                                        : 'bg-blue-500/15 text-blue-700 dark:text-cyan-200'
+                                        ? 'bg-amber-500/18 text-amber-700 dark:text-amber-200'
+                                        : 'bg-sky-500/15 text-sky-800 dark:text-cyan-200'
                                   }`}
                                 >
                                   {momentum.tMinusLabel}
                                 </span>
                               )}
                               {momentum.streakCount > 1 && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 dark:text-amber-300">
+                                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300">
                                   <CrystalFlameIcon className="h-3 w-3 shrink-0" />
-                                  <span>{momentum.streakCount} in a row</span>
+                                  <span>{momentum.streakCount}×</span>
                                 </span>
                               )}
-                              <span className={`font-semibold ${imp.text}`}>{imp.short}</span>
+                              <span className={`text-[10.5px] font-bold ${imp.text}`}>{imp.short}</span>
                             </div>
 
-                            <p className="mt-1 flex items-center gap-1.5 text-base font-bold tracking-tight text-[#07142B] dark:text-white sm:text-lg">
+                            <p className="mt-1 flex items-center gap-1.5 text-[16px] font-bold tracking-tight text-[#07142B] dark:text-white sm:text-lg">
                               {task.iconEmoji && (
                                 <CustomGlyphIcon
                                   glyph={task.iconEmoji}
@@ -1949,35 +1962,27 @@ export const PlannerView = memo(function PlannerView({
                               <span className="truncate">{task.title}</span>
                             </p>
 
-                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
-                              <span className="tabular-nums font-bold text-blue-700 dark:text-cyan-300">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#0B234A]/72 dark:text-sky-200/75">
+                              <span className="tabular-nums font-bold text-blue-700 whitespace-nowrap dark:text-cyan-300">
                                 S{Math.min(momentum.totalSessions, st.completedCount + (st.completedCount < momentum.totalSessions ? 1 : 0))}/{momentum.totalSessions}
                               </span>
-                              <span>·</span>
-                              <span>{momentum.paceLabel}</span>
+                              <span className="opacity-35">·</span>
+                              <span className="whitespace-nowrap">{momentum.paceLabel}</span>
                               {task.kind === 'revision-loop' && (task.cycleWeekISO || task.deadlineISO) && (
-                                <>
-                                  <span>·</span>
-                                  <span className="tabular-nums font-semibold text-cyan-700 dark:text-cyan-300">
-                                    {task.cycleWeekISO
-                                      ? `${formatShortDateISO(task.cycleWeekISO)}–${formatShortDateISO(task.deadlineISO ?? addDaysISO(task.cycleWeekISO, 6))}`
-                                      : `Ends ${formatShortDateISO(task.deadlineISO!)}`}
-                                  </span>
-                                </>
+                                <span className="tabular-nums font-semibold text-cyan-700 whitespace-nowrap dark:text-cyan-300">
+                                  ·{' '}
+                                  {task.cycleWeekISO
+                                    ? `${formatShortDateISO(task.cycleWeekISO)}–${formatShortDateISO(task.deadlineISO ?? addDaysISO(task.cycleWeekISO, 6))}`
+                                    : `Ends ${formatShortDateISO(task.deadlineISO!)}`}
+                                </span>
                               )}
                               {unit && (
-                                <>
-                                  <span>·</span>
-                                  <span>{unit.code}</span>
-                                </>
+                                <span className="whitespace-nowrap">· {unit.code}</span>
                               )}
                               {deadlineLabel && (
-                                <>
-                                  <span>·</span>
-                                  <span className="tabular-nums text-orange-600 dark:text-orange-300">
-                                    {deadlineLabel}
-                                  </span>
-                                </>
+                                <span className="tabular-nums font-medium text-orange-600 whitespace-nowrap dark:text-orange-300">
+                                  · {deadlineLabel}
+                                </span>
                               )}
                             </div>
                           </div>
@@ -2142,7 +2147,7 @@ export const PlannerView = memo(function PlannerView({
                               haptics.tap();
                               setInspectTaskId(task.id);
                             }}
-                            className="ios-glass-control hidden min-h-[38px] items-center rounded-full px-3 text-xs font-semibold text-[#07142B] transition-transform duration-100 active:scale-95 sm:inline-flex dark:text-sky-100"
+                            className="ios-glass-control tactile-press hidden min-h-[38px] items-center rounded-full px-3 text-xs font-semibold text-[#07142B] sm:inline-flex dark:text-sky-100"
                           >
                             Details
                           </button>
@@ -2169,7 +2174,7 @@ export const PlannerView = memo(function PlannerView({
                                   );
                                 }}
                                 title="Pick exact date & time manually"
-                                className="ios-glass-control inline-flex min-h-[38px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#07142B] transition-transform duration-100 active:scale-95 dark:text-sky-100 whitespace-nowrap"
+                                className="ios-glass-control tactile-press inline-flex min-h-[38px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#07142B] dark:text-sky-100 whitespace-nowrap"
                               >
                                 <Clock className="h-3.5 w-3.5" />
                                 <span>Manual</span>
@@ -2207,17 +2212,27 @@ export const PlannerView = memo(function PlannerView({
                                   );
                                 }}
                                 title="Auto-suggest best free gaps"
-                                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-blue-600/95 px-3.5 text-xs font-semibold text-white shadow-sm transition-transform duration-100 active:scale-95 dark:bg-blue-500 whitespace-nowrap"
+                                className="tactile-press relative inline-flex min-h-[38px] items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-b from-blue-500 to-blue-700 px-3.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(37,99,235,0.34),inset_0_1.5px_0_rgba(255,255,255,0.62)] dark:from-blue-400 dark:to-blue-600 whitespace-nowrap"
                               >
-                                <CalendarPlus className="h-3.5 w-3.5" />
-                                <span>Auto</span>
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[42%] rounded-full bg-gradient-to-b from-white/40 to-transparent"
+                                />
+                                <CalendarPlus className="relative z-10 h-3.5 w-3.5" />
+                                <span className="relative z-10">Auto</span>
                               </button>
                             </div>
                           )}
                         </div>
 
-                        <p className="tabular-nums text-[11px] text-[#0B234A]/60 dark:text-sky-200/65">
-                          {st.completedCount + st.incompleteCount} logged · {st.upcomingCount} booked · {formatUsdCompact(taskCashUsd, true)}
+                        <p className="tabular-nums flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] font-medium text-[#0B234A]/68 dark:text-sky-200/72">
+                          <span className="whitespace-nowrap">{st.completedCount + st.incompleteCount} logged</span>
+                          <span className="opacity-40">·</span>
+                          <span className="whitespace-nowrap">{st.upcomingCount} booked</span>
+                          <span className="opacity-40">·</span>
+                          <span className="font-semibold text-emerald-700 whitespace-nowrap dark:text-emerald-300">
+                            {formatUsdCompact(taskCashUsd, true)}
+                          </span>
                         </p>
                       </div>
                     </div>
@@ -2813,7 +2828,7 @@ export const PlannerView = memo(function PlannerView({
               <button
                 type="button"
                 onClick={handleAddDraftChecklist}
-                className="ios-glass-control min-h-[42px] rounded-full px-4 text-xs font-semibold transition-transform duration-100 active:scale-95"
+                className="ios-glass-control tactile-press min-h-[42px] rounded-full px-4 text-xs font-semibold"
               >
                 Add
               </button>
@@ -2848,7 +2863,7 @@ export const PlannerView = memo(function PlannerView({
             type="button"
             disabled={!newTitle.trim()}
             onClick={() => handleCreateTask('none')}
-            className="ios-glass-control min-h-[48px] rounded-full px-3 text-xs font-semibold transition-transform duration-100 active:scale-95 disabled:opacity-45 whitespace-nowrap"
+            className="ios-glass-control tactile-press min-h-[48px] rounded-full px-3 text-xs font-semibold disabled:opacity-45 whitespace-nowrap"
           >
             Save Only
           </button>
@@ -2856,7 +2871,7 @@ export const PlannerView = memo(function PlannerView({
             type="button"
             disabled={!newTitle.trim()}
             onClick={() => handleCreateTask('manual')}
-            className="ios-glass-control min-h-[48px] rounded-full px-3 text-xs font-semibold text-[#07142B] transition-transform duration-100 active:scale-95 disabled:opacity-45 dark:text-sky-100 whitespace-nowrap"
+            className="ios-glass-control tactile-press min-h-[48px] rounded-full px-3 text-xs font-semibold text-[#07142B] disabled:opacity-45 dark:text-sky-100 whitespace-nowrap"
           >
             Manual Slot
           </button>
@@ -3051,7 +3066,7 @@ export const PlannerView = memo(function PlannerView({
               <button
                 type="button"
                 onClick={() => setPartialSlotTarget(null)}
-                className="ios-glass-control min-h-[44px] flex-1 rounded-full text-xs font-semibold transition-transform duration-100 active:scale-95"
+                className="ios-glass-control tactile-press min-h-[44px] flex-1 rounded-full text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -3062,7 +3077,7 @@ export const PlannerView = memo(function PlannerView({
                   onMarkLinkedSlotIncomplete(partialSlotTarget, partialMinsDraft);
                   setPartialSlotTarget(null);
                 }}
-                className="min-h-[44px] flex-1 rounded-full bg-orange-500 text-xs font-semibold text-white transition-transform duration-100 active:scale-95"
+                className="tactile-press min-h-[44px] flex-1 rounded-full bg-orange-500 text-xs font-semibold text-white"
               >
                 Save Progress
               </button>

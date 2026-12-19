@@ -57,8 +57,8 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
     <div className="space-y-4">
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="ios-glass ios-glass-prism-rim rounded-[24px] p-3.5 sm:p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[24px] p-3.5 sm:p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-sky-200/70">
             Liquid Checking
           </div>
           <WealthAmount
@@ -69,8 +69,8 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
             secondaryClassName="text-[10px] text-[#0B234A]/65 dark:text-sky-200/65"
           />
         </div>
-        <div className="ios-glass ios-glass-prism-rim rounded-[24px] p-3.5 sm:p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[24px] p-3.5 sm:p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-sky-200/70">
             Lifetime Earned
           </div>
           <WealthAmount
@@ -81,20 +81,20 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
             secondaryClassName="text-[10px] text-[#0B234A]/65 dark:text-sky-200/65"
           />
         </div>
-        <div className="ios-glass ios-glass-prism-rim rounded-[24px] p-3.5 sm:p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[24px] p-3.5 sm:p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-sky-200/70">
             Acquisitions & Gear
           </div>
           <WealthAmount
             amountUsd={wealth.lifetimeSpentUsd}
             mode={mode}
             usdToLkr={usdToLkr}
-            primaryClassName="font-brand mt-1 text-base font-bold text-blue-700 dark:text-cyan-300"
+            primaryClassName="wealth-gold-text font-brand mt-1 text-base font-bold"
             secondaryClassName="text-[10px] text-[#0B234A]/65 dark:text-sky-200/65"
           />
         </div>
-        <div className="ios-glass ios-glass-prism-rim rounded-[24px] p-3.5 sm:p-4">
-          <div className="text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+        <div className="wealth-card rounded-[24px] p-3.5 sm:p-4">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0B234A]/60 dark:text-sky-200/70">
             Missed Penalties
           </div>
           <WealthAmount
@@ -108,7 +108,7 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
       </div>
 
       {/* Filter Bar */}
-      <div className="ios-glass ios-glass-prism-rim flex flex-col gap-3 rounded-[26px] p-4 sm:flex-row sm:items-center">
+      <div className="wealth-card flex flex-col gap-3 rounded-[26px] p-4 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#0B234A]/50 dark:text-sky-200/55" />
           <input
@@ -142,23 +142,23 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
       </div>
 
       {/* Ledger Table / Rows */}
-      <div className="ios-glass ios-glass-prism-rim overflow-hidden rounded-[30px]">
-        <div className="flex items-center justify-between border-b border-white/40 px-4 py-3 text-xs dark:border-sky-300/15">
-          <span className="font-brand flex items-center gap-1.5 font-bold text-[#07142B] dark:text-white">
-            <Landmark className="h-4 w-4 text-blue-600 dark:text-cyan-300" />
+      <div className="wealth-card overflow-hidden rounded-[30px]">
+        <div className="wealth-hairline-divider flex items-center justify-between border-b px-4 py-3.5 text-xs">
+          <span className="font-brand flex items-center gap-2 font-bold text-[#07142B] dark:text-white">
+            <Landmark className="wealth-gold-text h-4 w-4" />
             Private Account Ledger
           </span>
-          <span className="tabular-nums font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+          <span className="tabular-nums font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
             {filtered.length} records
           </span>
         </div>
 
         {filtered.length === 0 ? (
-          <div className="p-8 text-center text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+          <div className="p-8 text-center text-xs font-medium text-[#0B234A]/65 dark:text-sky-200/70">
             No transactions match the current filters.
           </div>
         ) : (
-          <div className="divide-y divide-blue-900/10 dark:divide-sky-300/10">
+          <div className="divide-y divide-blue-900/10 dark:divide-amber-200/10">
             {filtered.map((tx) => {
               const isCredit = tx.amountUsd >= 0;
               return (
@@ -169,11 +169,11 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
                     haptics.tick();
                     setSelectedTx(tx);
                   }}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-white/35 dark:hover:bg-white/6"
+                  className="interactive-row flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <div
-                      className={`ios-glass-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                      className={`wealth-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
                         isCredit
                           ? 'text-emerald-600 dark:text-emerald-300'
                           : 'text-rose-600 dark:text-rose-300'
@@ -231,7 +231,7 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600 dark:text-cyan-300">
+                <p className="wealth-gold-text text-[11px] font-bold uppercase tracking-[0.14em]">
                   {CATEGORY_LABELS[selectedTx.category]}
                 </p>
                 <h4 className="font-brand mt-1 text-lg font-bold text-[#07142B] dark:text-white">
@@ -248,7 +248,7 @@ export function WealthBankingSection({ wealth, mode, usdToLkr }: WealthBankingSe
               </button>
             </div>
 
-            <div className="ios-glass-tile mt-4 space-y-2.5 rounded-[22px] p-4 text-xs">
+            <div className="wealth-tile mt-4 space-y-2.5 rounded-[22px] p-4 text-xs">
               <div className="flex justify-between">
                 <span className="text-[#0B234A]/70 dark:text-sky-200/75">USD Amount</span>
                 <span className="tabular-nums font-bold text-[#07142B] dark:text-white">

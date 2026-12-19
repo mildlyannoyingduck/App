@@ -482,54 +482,54 @@ export const MissedView = memo(function MissedView({
 
       {/* Bento Backlog Overview */}
       <section className="mt-4 grid grid-cols-1 gap-3.5 lg:grid-cols-12">
-        <div className="ios-glass-strong flex flex-col justify-between rounded-[32px] p-5 lg:col-span-5">
+        <div className="atelier-stage flex flex-col justify-between rounded-[38px] p-5 sm:p-6 lg:col-span-5">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-700/80 dark:text-cyan-300/85">
+              <p className="atelier-eyebrow text-sky-700 dark:text-cyan-300">
                 Backlog Remaining
               </p>
-              <p className="tabular-nums mt-1 text-3xl font-bold tracking-tight text-[#07142B] dark:text-white">
+              <p className="tabular-nums mt-1.5 text-3xl font-extrabold tracking-tight text-[#07142B] dark:text-white">
                 {formatDuration(summary.totalLeftMins)}
               </p>
-              <p className="mt-0.5 text-xs text-[#0B234A]/70 dark:text-sky-200/75">
+              <p className="mt-0.5 text-xs text-[#0B234A]/70 dark:text-sky-100/72">
                 Recordings {formatDuration(summary.recMinsLeft)} · Homework{' '}
                 {formatDuration(summary.hwMinsLeft)}
               </p>
             </div>
             <div className="text-right tabular-nums">
-              <p className="text-[11px] font-medium text-[#0B234A]/65 dark:text-sky-200/70">
+              <p className="atelier-eyebrow text-[#0B234A]/55 dark:text-sky-200/60">
                 High / Urgent
               </p>
-              <p className="text-lg font-bold text-orange-600 dark:text-orange-300">
+              <p className="mt-1 text-lg font-extrabold text-amber-600 dark:text-amber-300">
                 {summary.urgentCount} items
               </p>
             </div>
           </div>
 
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/40 pt-3.5 text-center dark:border-sky-300/18">
+          <div className="mt-5 grid grid-cols-3 divide-x divide-[#0B234A]/10 border-t border-[#0B234A]/10 pt-4 text-center dark:divide-white/12 dark:border-white/12">
             <div>
-              <p className="tabular-nums text-lg font-bold text-[#07142B] dark:text-white">
+              <p className="tabular-nums text-xl font-extrabold text-[#07142B] dark:text-white">
                 {summary.activeCount}
               </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">Pending</p>
+              <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-100/68">Pending</p>
             </div>
             <div>
-              <p className="tabular-nums text-lg font-bold text-emerald-700 dark:text-emerald-300">
+              <p className="tabular-nums text-xl font-extrabold text-emerald-600 dark:text-emerald-300">
                 {summary.coveredCount}
               </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">Covered</p>
+              <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-100/68">Covered</p>
             </div>
             <div>
-              <p className="tabular-nums text-lg font-bold text-blue-700 dark:text-cyan-300">
+              <p className="tabular-nums text-xl font-extrabold text-sky-700 dark:text-cyan-300">
                 {activeCatchUpClasses.length}
               </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">Live Class Fix</p>
+              <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-100/68">Live Class Fix</p>
             </div>
           </div>
         </div>
 
         {/* Excluded Scheduled Catch-Up Classes Note + Quick Rules */}
-        <div className="ios-glass flex flex-col justify-between rounded-[32px] p-5 lg:col-span-7">
+        <div className="atelier-panel flex flex-col justify-between rounded-[34px] p-5 lg:col-span-7">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-blue-700/80 dark:text-cyan-300/85">
               Already Running on Timetable (Excluded Here)
@@ -681,14 +681,14 @@ export const MissedView = memo(function MissedView({
               <button
                 type="button"
                 onClick={() => openCreateModal('recording')}
-                className="min-h-[44px] rounded-full bg-blue-600 px-5 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition-transform duration-100 active:scale-95 dark:bg-blue-500"
+                className="tactile-press min-h-[44px] rounded-full bg-blue-600 px-5 text-xs font-semibold text-white shadow-md shadow-blue-600/25 dark:bg-blue-500"
               >
                 Add Missed Recording
               </button>
               <button
                 type="button"
                 onClick={() => openCreateModal('homework')}
-                className="ios-glass-control min-h-[44px] rounded-full px-5 text-xs font-semibold transition-transform duration-100 active:scale-95"
+                className="ios-glass-control tactile-press min-h-[44px] rounded-full px-5 text-xs font-semibold"
               >
                 Add Homework
               </button>
@@ -1290,7 +1290,7 @@ export const MissedView = memo(function MissedView({
             type="button"
             disabled={!draftTitle.trim()}
             onClick={() => handleSaveItem(false)}
-            className="ios-glass-control min-h-[48px] rounded-full px-4 text-xs font-semibold transition-transform duration-100 active:scale-95 disabled:opacity-45"
+            className="ios-glass-control tactile-press min-h-[48px] rounded-full px-4 text-xs font-semibold disabled:opacity-45"
           >
             Save Only
           </button>
@@ -1298,7 +1298,7 @@ export const MissedView = memo(function MissedView({
             type="button"
             disabled={!draftTitle.trim()}
             onClick={() => handleSaveItem(true)}
-            className="min-h-[48px] flex-1 rounded-full bg-blue-600 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 transition-transform duration-100 active:scale-[0.98] disabled:opacity-45 dark:bg-blue-500"
+            className="tactile-press min-h-[48px] flex-1 rounded-full bg-blue-600 text-xs font-semibold text-white shadow-lg shadow-blue-600/25 disabled:opacity-45 dark:bg-blue-500"
           >
             {!editingId && draftSessionCount > 1
               ? `Save & Suggest ${draftSessionCount} Slots`

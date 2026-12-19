@@ -21,7 +21,6 @@ import { DayView } from './components/DayView';
 import { CrystalSheet, useBodyScrollLock } from './components/FluidControls';
 import { FocusRushSheet } from './components/FocusRushSheet';
 import { LeagueCrest } from './components/LeagueCrest';
-import { LiquidRefractionDefs } from './components/LiquidRefractionDefs';
 import { LiveFocusSessionModal } from './components/LiveFocusSessionModal';
 import { MissedView } from './components/MissedView';
 import { PapersView } from './components/PapersView';
@@ -756,8 +755,16 @@ export default function App() {
 
   const handleTouchStart = (e: TouchEvent<HTMLElement>) => {
     if (isTimetableDragging || e.touches.length !== 1) return;
+    if (typeof document !== 'undefined' && document.querySelector('[data-horizontal-timetable]')) {
+      swipeStartRef.current = null;
+      return;
+    }
     const target = e.target as HTMLElement | null;
-    if (target?.closest('input[type="range"], [data-no-tab-swipe]')) {
+    if (
+      target?.closest(
+        'input[type="range"], [data-no-tab-swipe], [data-horizontal-timetable], [role="dialog"]',
+      )
+    ) {
       swipeStartRef.current = null;
       return;
     }
@@ -786,6 +793,11 @@ export default function App() {
 
   const handleTouchMove = (e: TouchEvent<HTMLElement>) => {
     if (isTimetableDragging || !swipeStartRef.current || e.touches.length !== 1) {
+      return;
+    }
+    if (typeof document !== 'undefined' && document.querySelector('[data-horizontal-timetable]')) {
+      swipeStartRef.current = null;
+      resetMainTransform();
       return;
     }
     const st = swipeStartRef.current;
@@ -5267,96 +5279,73 @@ export default function App() {
 
   return (
     <div
-      className="relative min-h-screen overflow-x-hidden bg-[#EAF2FF] text-[#07142B] transition-colors duration-300 dark:bg-[#03091B] dark:text-white"
+      className="relative min-h-screen overflow-x-hidden bg-[#DCEBFF] text-[#07142B] transition-colors duration-300 dark:bg-[#02081A] dark:text-white"
       style={isCustomOrAurora ? { backgroundColor: bgHex } : undefined}
     >
-      <LiquidRefractionDefs />
-
-      {/* GPU-Isolated Tri-Science Crystal Prism Aurora Backdrop */}
+      {/* GPU-Isolated Liquid Crystal Chromatic Silk Backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden [transform:translateZ(0)]"
       >
-        <div className="arctic-grid-bg absolute inset-0 opacity-90" />
+        <div className="arctic-grid-bg absolute inset-0 opacity-60 dark:opacity-55" />
         <div
-          className="absolute inset-0 opacity-90 dark:opacity-85"
+          className="absolute inset-0 opacity-100"
           style={{
             background: isCustomOrAurora
-              ? `radial-gradient(ellipse 84% 60% at 50% 34%, ${orb1Color} 0%, ${orb2Color} 45%, rgba(0,0,0,0) 78%)`
-              : 'radial-gradient(ellipse 80% 56% at 50% 34%, rgba(14,165,233,0.24) 0%, rgba(16,185,129,0.16) 46%, rgba(245,158,11,0) 78%)',
+              ? `radial-gradient(ellipse 90% 65% at 50% 24%, ${orb1Color} 0%, ${orb2Color} 46%, rgba(0,0,0,0) 80%)`
+              : 'radial-gradient(ellipse 90% 62% at 14% 12%, rgba(14,165,233,0.60) 0%, rgba(16,185,129,0.38) 40%, rgba(56,189,248,0) 76%), radial-gradient(ellipse 80% 56% at 88% 28%, rgba(139,92,246,0.44) 0%, rgba(59,130,246,0.32) 44%, rgba(129,140,248,0) 78%), radial-gradient(ellipse 82% 58% at 72% 84%, rgba(244,114,182,0.30) 0%, rgba(245,158,11,0.34) 44%, rgba(34,211,238,0) 76%)',
           }}
         />
         <div
-          className={`${calmBackdrop ? '' : 'animate-orb-a'} absolute -left-24 -top-24 h-[520px] w-[520px] rounded-full opacity-95`}
+          className={`${calmBackdrop ? '' : 'animate-orb-a'} absolute -left-28 -top-24 h-[580px] w-[580px] rounded-full opacity-95`}
           style={{
-            background: `radial-gradient(circle, ${isCustomOrAurora ? orb1Color : 'rgba(16,185,129,0.26)'} 0%, ${isCustomOrAurora ? orb2Color : 'rgba(34,211,238,0.20)'} 44%, rgba(37,99,235,0) 74%)`,
+            background: `radial-gradient(circle, ${isCustomOrAurora ? orb1Color : 'rgba(6,182,212,0.58)'} 0%, ${isCustomOrAurora ? orb2Color : 'rgba(16,185,129,0.40)'} 44%, rgba(37,99,235,0) 74%)`,
           }}
         />
         <div
-          className={`${calmBackdrop ? '' : 'animate-orb-b'} absolute right-[-90px] top-[14%] h-[480px] w-[480px] rounded-full opacity-90`}
+          className={`${calmBackdrop ? '' : 'animate-orb-b'} absolute right-[-110px] top-[14%] h-[540px] w-[540px] rounded-full opacity-95`}
           style={{
-            background: `radial-gradient(circle, ${isCustomOrAurora ? orb2Color : 'rgba(2,132,199,0.26)'} 0%, ${isCustomOrAurora ? orb1Color : 'rgba(245,158,11,0.16)'} 44%, rgba(16,185,129,0) 74%)`,
+            background: `radial-gradient(circle, ${isCustomOrAurora ? orb2Color : 'rgba(99,102,241,0.50)'} 0%, ${isCustomOrAurora ? orb1Color : 'rgba(192,132,252,0.34)'} 46%, rgba(16,185,129,0) 74%)`,
           }}
         />
         <div
-          className={`${calmBackdrop ? '' : 'animate-orb-a'} absolute bottom-[-90px] left-[16%] h-[440px] w-[440px] rounded-full opacity-85`}
+          className={`${calmBackdrop ? '' : 'animate-orb-a'} absolute bottom-[-110px] left-[10%] h-[540px] w-[540px] rounded-full opacity-92`}
           style={{
-            background: `radial-gradient(circle, ${isCustomOrAurora ? orb1Color : 'rgba(245,158,11,0.22)'} 0%, ${isCustomOrAurora ? orb2Color : 'rgba(34,211,238,0.16)'} 44%, rgba(59,130,246,0) 74%)`,
+            background: `radial-gradient(circle, ${isCustomOrAurora ? orb1Color : 'rgba(245,158,11,0.42)'} 0%, ${isCustomOrAurora ? orb2Color : 'rgba(34,211,238,0.38)'} 46%, rgba(59,130,246,0) 74%)`,
           }}
         />
-        {/* Crisp Tri-Science Refraction Prism Ribbons for curved SVG lens bending */}
-        <div
-          className="absolute -left-[12%] top-[18%] h-44 w-[124%] -rotate-6 opacity-45 dark:opacity-30"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(16,185,129,0.34) 0%, rgba(34,211,238,0.38) 50%, rgba(245,158,11,0.32) 100%)',
-          }}
-        />
-        <div
-          className="absolute -right-[10%] bottom-[16%] h-36 w-[116%] rotate-6 opacity-40 dark:opacity-28"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(2,132,199,0.30) 0%, rgba(16,185,129,0.28) 52%, rgba(251,146,60,0.34) 100%)',
-          }}
-        />
-        <div
-          className="absolute inset-0 opacity-55 dark:opacity-40"
-          style={{
-            background: isCustomOrAurora
-              ? `linear-gradient(125deg, rgba(255,255,255,0.22) 0%, ${orb1Color} 40%, rgba(255,255,255,0) 72%, ${orb2Color} 100%)`
-              : 'linear-gradient(125deg, rgba(255,255,255,0.34) 0%, rgba(34,211,238,0.14) 38%, rgba(255,255,255,0) 68%, rgba(245,158,11,0.14) 100%)',
-          }}
-        />
-
-        {/* Diamond/Apex Live Particles Layer (lightweight GPU transform — stays ON in A07 60fps mode) */}
+        {/* Diamond/Apex Live Particles Layer (lightweight GPU transform, zero shadow blur passes) */}
         {effStudio.liveParticles !== 'off' && (
           <div className="absolute inset-0 overflow-hidden">
-            {PARTICLE_SEEDS.map((p, idx) => (
-              <span
-                key={idx}
-                className="animate-particle absolute rounded-full"
-                style={{
-                  left: p.left,
-                  top: p.top,
-                  width: p.size,
-                  height: p.size,
-                  animationDelay: p.delay,
-                  animationDuration: p.dur,
-                  background:
-                    effStudio.liveParticles === 'sparks'
-                      ? '#34D399'
-                      : effStudio.liveParticles === 'stardust'
-                        ? '#FBBF24'
-                        : '#67E8F9',
-                  boxShadow:
-                    effStudio.liveParticles === 'sparks'
-                      ? '0 0 12px rgba(52,211,153,0.85)'
-                      : effStudio.liveParticles === 'stardust'
-                        ? '0 0 12px rgba(251,191,36,0.85)'
-                        : '0 0 12px rgba(103,232,249,0.85)',
-                }}
-              />
-            ))}
+            {PARTICLE_SEEDS.map((p, idx) => {
+              const pColor =
+                effStudio.liveParticles === 'sparks'
+                  ? 'rgba(52,211,153,0.92)'
+                  : effStudio.liveParticles === 'stardust'
+                    ? 'rgba(251,191,36,0.92)'
+                    : 'rgba(103,232,249,0.92)';
+              const pFade =
+                effStudio.liveParticles === 'sparks'
+                  ? 'rgba(52,211,153,0)'
+                  : effStudio.liveParticles === 'stardust'
+                    ? 'rgba(251,191,36,0)'
+                    : 'rgba(103,232,249,0)';
+              return (
+                <span
+                  key={idx}
+                  className="animate-particle absolute rounded-full"
+                  style={{
+                    left: p.left,
+                    top: p.top,
+                    width: p.size * 2.2,
+                    height: p.size * 2.2,
+                    animationDelay: p.delay,
+                    animationDuration: p.dur,
+                    background: `radial-gradient(circle, ${pColor} 0%, ${pColor} 32%, ${pFade} 72%)`,
+                  }}
+                />
+              );
+            })}
           </div>
         )}
       </div>

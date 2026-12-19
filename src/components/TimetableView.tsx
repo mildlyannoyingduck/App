@@ -1413,7 +1413,7 @@ export const TimetableView = memo(function TimetableView({
 
       if (!activated) {
         if (isTouch) {
-          if (dist > 14 && longPressTimer !== null) {
+          if (dist > 10 && longPressTimer !== null) {
             window.clearTimeout(longPressTimer);
             cleanup();
           }
@@ -1650,8 +1650,8 @@ export const TimetableView = memo(function TimetableView({
         </div>
       </div>
 
-      {/* Unlimited Multi-Week Calendar Navigator Bar */}
-      <div className="ios-glass mt-4 flex items-center justify-between gap-2 rounded-full px-2 py-1.5">
+      {/* Unlimited Multi-Week Calendar Navigator Bar — Liquid Crystal Command Strip */}
+      <div className="atelier-stage mt-4 flex items-center justify-between gap-2 rounded-full px-2.5 py-2">
         <button
           ref={prevWeekBtnRef}
           type="button"
@@ -1660,8 +1660,8 @@ export const TimetableView = memo(function TimetableView({
             setWeekOffset(activeWeekOffset - 1);
           }}
           aria-label="Previous week"
-          className={`ios-glass-control tactile-press inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#07142B] dark:text-white ${
-            activeDrag?.hoverArrow === 'prev' ? 'scale-105 ring-2 ring-cyan-400' : ''
+          className={`atelier-stage-subtle tactile-press inline-flex h-9 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#07142B] dark:text-white ${
+            activeDrag?.hoverArrow === 'prev' ? 'scale-105 ring-2 ring-sky-400 dark:ring-cyan-400' : ''
           }`}
         >
           <ChevronLeft className="h-4 w-4" />
@@ -1672,7 +1672,7 @@ export const TimetableView = memo(function TimetableView({
           <span className="truncate text-xs font-bold text-[#07142B] dark:text-white sm:text-sm">
             {weekRangeLabel}
           </span>
-          <span className="rounded-full bg-blue-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-blue-700 dark:bg-sky-400/20 dark:text-cyan-200">
+          <span className="rounded-full bg-sky-500/14 px-2.5 py-0.5 text-[10.5px] font-semibold text-sky-800 ring-1 ring-sky-500/25 dark:bg-cyan-400/20 dark:text-cyan-200 dark:ring-cyan-300/30">
             {weekOffsetLabel}
           </span>
           {activeWeekOffset !== 0 && (
@@ -1947,7 +1947,15 @@ export const TimetableView = memo(function TimetableView({
       </section>
 
       {horizontalOpen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[80] overflow-hidden bg-[#CFE3FF] dark:bg-[#02071A]">
+        <div
+          data-horizontal-timetable="true"
+          data-no-tab-swipe="true"
+          onTouchStart={(e) => e.stopPropagation()}
+          onTouchMove={(e) => e.stopPropagation()}
+          onTouchEnd={(e) => e.stopPropagation()}
+          onTouchCancel={(e) => e.stopPropagation()}
+          className="fixed inset-0 z-[80] overflow-hidden overscroll-contain bg-[#DCE8F8] dark:bg-[#020718]"
+        >
           <div
             style={
               isPortraitViewport
@@ -1966,22 +1974,22 @@ export const TimetableView = memo(function TimetableView({
               isPortraitViewport ? '' : 'h-full w-full'
             } p-2.5 sm:p-3`}
           >
-            {/* Compact Landscape Toolbar */}
-            <div className="ios-glass mb-2 flex flex-wrap items-center justify-between gap-2 rounded-full px-3 py-1.5 shrink-0">
-              <div className="flex items-center gap-1.5">
+            {/* Compact Landscape Liquid Crystal Command Bar */}
+            <div className="atelier-stage mb-2 flex flex-wrap items-center justify-between gap-2 rounded-full px-3 py-1.5 shrink-0">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     haptics.tap();
                     setHorizontalOpen(false);
                   }}
-                  className="inline-flex min-h-[34px] items-center gap-1 rounded-full bg-blue-600 px-3 text-xs font-semibold text-white shadow-sm dark:bg-blue-500"
+                  className="tactile-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-3 text-xs font-bold text-white shadow-sm dark:from-cyan-400 dark:to-sky-400 dark:text-[#04143B]"
                 >
                   <Minimize2 className="h-3.5 w-3.5" />
                   <span>Exit</span>
                 </button>
                 <span className="truncate text-xs font-bold text-[#07142B] dark:text-white">
-                  {weekRangeLabel} · {weekOffsetLabel}
+                  {weekRangeLabel} <span className="text-sky-700 dark:text-cyan-300/85">· {weekOffsetLabel}</span>
                 </span>
               </div>
 
@@ -1993,7 +2001,7 @@ export const TimetableView = memo(function TimetableView({
                     setWeekOffset(activeWeekOffset - 1);
                   }}
                   aria-label="Previous week"
-                  className="ios-glass-control inline-flex h-8 w-8 items-center justify-center rounded-full text-[#07142B] dark:text-white"
+                  className="atelier-stage-subtle tactile-press inline-flex h-8 w-8 items-center justify-center rounded-full text-[#07142B] dark:text-white"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -2004,7 +2012,7 @@ export const TimetableView = memo(function TimetableView({
                     setWeekOffset(activeWeekOffset + 1);
                   }}
                   aria-label="Next week"
-                  className="ios-glass-control inline-flex h-8 w-8 items-center justify-center rounded-full text-[#07142B] dark:text-white"
+                  className="atelier-stage-subtle tactile-press inline-flex h-8 w-8 items-center justify-center rounded-full text-[#07142B] dark:text-white"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -2017,10 +2025,10 @@ export const TimetableView = memo(function TimetableView({
                       haptics.tick();
                       setSubjectFilter(sub);
                     }}
-                    className={`min-h-[30px] rounded-full px-2.5 text-[10.5px] font-semibold ${
+                    className={`tactile-press min-h-[30px] rounded-full px-2.5 text-[10.5px] font-semibold ${
                       subjectFilter === sub
-                        ? 'bg-blue-600 text-white dark:bg-cyan-400 dark:text-[#04143B]'
-                        : 'ios-glass-control text-[#0B234A] dark:text-sky-100'
+                        ? 'bg-[#07142B] text-white shadow-sm dark:bg-white dark:text-[#06132E]'
+                        : 'atelier-stage-subtle text-[#0B234A] dark:text-sky-100'
                     }`}
                   >
                     {sub === 'all' ? 'All' : SUBJECT_META[sub].short}
@@ -2030,7 +2038,7 @@ export const TimetableView = memo(function TimetableView({
                 <button
                   type="button"
                   onClick={() => openCreatorForDay(activeDay)}
-                  className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 px-3 text-[11px] font-semibold text-white"
+                  className="tactile-press inline-flex min-h-[32px] items-center gap-1 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 px-3 text-[11px] font-bold text-white shadow-sm dark:from-cyan-400 dark:to-emerald-400 dark:text-[#04143B]"
                 >
                   <Plus className="h-3 w-3" />
                   <span>Add</span>
@@ -2039,10 +2047,13 @@ export const TimetableView = memo(function TimetableView({
             </div>
 
             {/* Horizontal 7-Column Grid Container */}
-            <div className="ios-glass-hero flex-1 overflow-hidden rounded-[26px]">
+            <div className="atelier-panel flex-1 overflow-hidden rounded-[30px]">
               <div
                 ref={horizontalOpen ? gridScrollRef : undefined}
-                className={`h-full no-scrollbar ${
+                data-grid-swipe-area="true"
+                data-no-tab-swipe="true"
+                style={{ touchAction: activeDrag ? 'none' : 'pan-x pan-y' }}
+                className={`h-full overscroll-contain no-scrollbar ${
                   activeDrag ? 'overflow-hidden touch-none' : 'overflow-auto'
                 }`}
               >
@@ -2265,7 +2276,7 @@ export const TimetableView = memo(function TimetableView({
 
       <div key={`${viewMode}-${weekMondayISO}`} className="animate-panel-in">
       {viewMode === 'grid' ? (
-        <div className="ios-glass-hero mt-4 overflow-hidden rounded-[34px]">
+        <div className="atelier-panel mt-4 overflow-hidden rounded-[36px]">
             <div
               ref={!horizontalOpen ? gridScrollRef : undefined}
               data-grid-swipe-area="true"
@@ -3061,7 +3072,7 @@ export const TimetableView = memo(function TimetableView({
                 type="button"
                 onClick={handleDeleteCurrentSlot}
                 aria-label="Remove session"
-                className="ios-glass-control inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-orange-600 transition-transform duration-100 active:scale-95 dark:text-orange-300 whitespace-nowrap"
+                className="ios-glass-control tactile-press inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold text-orange-600 dark:text-orange-300 whitespace-nowrap"
               >
                 <Trash2 className="h-4 w-4" />
                 <span>Remove</span>
@@ -3076,7 +3087,7 @@ export const TimetableView = memo(function TimetableView({
                   setSheetOpen(false);
                 }}
                 title="Move back to Queued without losing its name or checkboxes"
-                className="ios-glass-control inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-sky-700 transition-transform duration-100 active:scale-95 dark:text-cyan-300 whitespace-nowrap"
+                className="ios-glass-control tactile-press inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-sky-700 dark:text-cyan-300 whitespace-nowrap"
               >
                 <Inbox className="h-3.5 w-3.5" />
                 <span>Unschedule</span>
@@ -3976,7 +3987,7 @@ export const TimetableView = memo(function TimetableView({
                   type="button"
                   onClick={handleAddChecklistItem}
                   disabled={!slotChecklistDraft.trim()}
-                  className="ios-glass-control min-h-[42px] rounded-full px-4 text-xs font-semibold transition-transform duration-100 active:scale-95 disabled:opacity-40"
+                  className="ios-glass-control tactile-press min-h-[42px] rounded-full px-4 text-xs font-semibold disabled:opacity-40"
                 >
                   Add
                 </button>
@@ -4593,7 +4604,7 @@ export const TimetableView = memo(function TimetableView({
               closePeekSmooth();
             }
           }}
-          className={`${peekClosing ? 'animate-scrim-out' : 'animate-scrim-in'} fixed inset-0 z-[90] flex items-center justify-center bg-[#040E28]/42 p-4 backdrop-blur-[6px] dark:bg-[#020618]/65`}
+          className={`${peekClosing ? 'animate-scrim-out' : 'animate-scrim-in'} fixed inset-0 z-[90] flex items-center justify-center bg-[#040E28]/58 p-4 dark:bg-[#020618]/74`}
         >
           {(() => {
             const subj = getSlotVisualMeta(peekSlot);

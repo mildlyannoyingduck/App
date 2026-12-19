@@ -104,7 +104,7 @@ export const LeagueCrest = memo(function LeagueCrest({
       {withAura && (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute -inset-1.5 rounded-full bg-radial ${aura.haloGradient} opacity-80 blur-[6px]`}
+          className={`pointer-events-none absolute -inset-2 rounded-full bg-radial ${aura.haloGradient} to-transparent opacity-70`}
         />
       )}
 

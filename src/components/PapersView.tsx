@@ -393,25 +393,29 @@ export const PapersView = memo(function PapersView({
                 setSubjectFilter(row.subj);
                 setSelectedPointId(null);
               }}
-              className={`relative overflow-hidden rounded-[24px] p-3 text-left transition-transform duration-100 active:scale-[0.98] ${
+              className={`relative overflow-hidden rounded-[28px] p-3.5 text-left transition-transform duration-150 active:scale-[0.98] ${
                 active
-                  ? `${SUBJECT_GLASS_CARD[row.subj] ?? SUBJECT_GLASS_CARD.other} shadow-md`
-                  : 'ios-glass-tile opacity-85 hover:opacity-100'
+                  ? 'atelier-stage ring-1 ring-sky-500/35 shadow-[0_14px_30px_rgba(14,116,194,0.18)] dark:ring-cyan-300/35'
+                  : 'atelier-panel opacity-90 hover:opacity-100'
               }`}
             >
               <span
                 aria-hidden="true"
-                className={`absolute bottom-2.5 left-1.5 top-2.5 w-1 rounded-full ${item.bar}`}
+                className={`absolute bottom-3 left-2 top-3 w-1 rounded-full ${item.bar}`}
               />
-              <div className="pl-2">
+              <div className="pl-2.5">
                 <div className="flex items-center justify-between gap-1">
-                  <span className={`text-[11px] font-bold ${item.text}`}>{item.short}</span>
-                  <span className={`font-brand text-sm font-bold ${item.text}`}>{row.grade}</span>
+                  <span className={`text-[11px] font-bold ${active ? 'text-sky-800 dark:text-cyan-200' : item.text}`}>
+                    {item.short}
+                  </span>
+                  <span className={`font-brand text-sm font-bold ${active ? 'text-[#07142B] dark:text-white' : item.text}`}>
+                    {row.grade}
+                  </span>
                 </div>
-                <p className="tabular-nums mt-0.5 text-lg font-bold text-[#07142B] dark:text-white">
+                <p className="tabular-nums mt-0.5 text-xl font-extrabold text-[#07142B] dark:text-white">
                   {row.count > 0 ? `${row.avg}%` : '—'}
                 </p>
-                <p className="tabular-nums truncate text-[10px] text-[#0B234A]/70 dark:text-sky-200/75">
+                <p className={`tabular-nums truncate text-[10px] ${active ? 'text-[#0B234A]/75 dark:text-sky-100/75' : 'text-[#0B234A]/68 dark:text-sky-200/72'}`}>
                   {row.count} logged{row.unreviewed > 0 ? ` · ${row.unreviewed} review` : ''}
                 </p>
               </div>
@@ -424,7 +428,7 @@ export const PapersView = memo(function PapersView({
       <div className="mt-4 grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
         {/* Left Main Chart */}
         <section
-          className={`ios-glass-hero flex flex-col justify-between rounded-[34px] border p-5 transition-colors duration-200 sm:p-6 lg:col-span-8 ${SUBJECT_GLASS_CARD[subjectFilter] ?? SUBJECT_GLASS_CARD.other}`}
+          className="atelier-panel flex flex-col justify-between rounded-[36px] p-5 transition-colors duration-200 sm:p-6 lg:col-span-8"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -881,7 +885,7 @@ export const PapersView = memo(function PapersView({
                         haptics.tap();
                         onCreateOrOpenReviewTask(entry, true);
                       }}
-                      className="ios-glass-control inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-blue-700 transition-transform duration-100 active:scale-95 dark:text-cyan-200"
+                      className="ios-glass-control tactile-press inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-blue-700 dark:text-cyan-200"
                     >
                       <Layers className="h-3.5 w-3.5" />
                       <span>
@@ -896,7 +900,7 @@ export const PapersView = memo(function PapersView({
                         haptics.tick();
                         onToggleReviewStatus(entry);
                       }}
-                      className={`inline-flex min-h-[36px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition-transform duration-100 active:scale-95 ${
+                      className={`tactile-press inline-flex min-h-[36px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold ${
                         isReviewed
                           ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
                           : 'ios-glass-control text-[#07142B] dark:text-sky-100'
@@ -1165,7 +1169,7 @@ export const PapersView = memo(function PapersView({
                 onDeletePaper(editingPaperId);
                 setSheetOpen(false);
               }}
-              className="ios-glass-control inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-semibold text-orange-600 transition-transform duration-100 active:scale-95 dark:text-orange-300"
+              className="ios-glass-control tactile-press inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-full px-5 text-xs font-semibold text-orange-600 dark:text-orange-300"
             >
               <Trash2 className="h-4 w-4" />
               <span>Remove</span>
@@ -1174,7 +1178,7 @@ export const PapersView = memo(function PapersView({
           <button
             type="button"
             onClick={handleSavePaper}
-            className={`min-h-[48px] flex-1 rounded-full text-sm font-semibold transition-transform duration-100 active:scale-[0.98] ${SUBJECT_ACTIVE_BTN[formSubject] ?? SUBJECT_ACTIVE_BTN.other}`}
+            className={`tactile-press min-h-[48px] flex-1 rounded-full text-sm font-semibold ${SUBJECT_ACTIVE_BTN[formSubject] ?? SUBJECT_ACTIVE_BTN.other}`}
           >
             {editingPaperId ? 'Save Changes' : 'Save Marks'}
           </button>

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { LuxuryCategory } from '../../types';
 
 interface LuxuryAssetArtProps {
@@ -9,7 +10,7 @@ interface LuxuryAssetArtProps {
   className?: string;
 }
 
-export function LuxuryAssetArt({
+export const LuxuryAssetArt = memo(function LuxuryAssetArt({
   brand,
   name,
   category,
@@ -24,8 +25,8 @@ export function LuxuryAssetArt({
       } ${className}`}
     >
       <div
-        className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full opacity-25 blur-2xl"
-        style={{ background: accentColor }}
+        className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full opacity-30"
+        style={{ background: `radial-gradient(circle, ${accentColor} 0%, transparent 70%)` }}
       />
 
       <div className="relative z-10 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-sky-100/85">
@@ -125,4 +126,4 @@ export function LuxuryAssetArt({
       </svg>
     </div>
   );
-}
+});

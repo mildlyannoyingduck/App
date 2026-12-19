@@ -52,7 +52,7 @@ jobs:
       - name: Sync Capacitor assets
         run: npx cap sync android
 
-      - name: Generate native app icons from public/pwa-512x512.png & inject v8.0.7 config
+      - name: Generate native app icons from public/pwa-512x512.png & inject v8.0.8 config
         run: |
           ls -lh public/pwa-512x512.png
           python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)

@@ -68,6 +68,37 @@ export function applyA07PerfClass(enabled: boolean): void {
   document.documentElement.classList.toggle('a07-perf', enabled);
 }
 
+export function isAndroidWebViewRuntime(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isWebView =
+    /; wv\)/i.test(ua) ||
+    Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
+  return isAndroid && isWebView;
+}
+
+export function detectAndApplyAndroidWebViewClass(): boolean {
+  if (typeof document === 'undefined') return false;
+  const active = isAndroidWebViewRuntime();
+  document.documentElement.classList.toggle('android-webview', active);
+  return active;
+}
+
+let overlayActiveCount = 0;
+
+export function acquireOverlayActive(): () => void {
+  if (typeof document === 'undefined') return () => {};
+  overlayActiveCount += 1;
+  document.documentElement.classList.add('overlay-active');
+  return () => {
+    overlayActiveCount = Math.max(0, overlayActiveCount - 1);
+    if (overlayActiveCount === 0) {
+      document.documentElement.classList.remove('overlay-active');
+    }
+  };
+}
+
 export function applyStudioAppearanceVars(
   studio: AppearanceStudioConfig,
   currentLeague: LeagueId,

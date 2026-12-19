@@ -156,31 +156,28 @@ export const BottomNav = memo(function BottomNav({
           aria-hidden="true"
           style={{
             transform: stretching
-              ? `translate3d(${activeIdx * 100}%, 0, 0) scale(1.22, 0.88)`
+              ? `translate3d(${activeIdx * 100}%, 0, 0) scale(1.10, 0.94)`
               : `translate3d(${activeIdx * 100}%, 0, 0) scale(1, 1)`,
             transition:
-              'transform 400ms cubic-bezier(0.26, 1.32, 0.44, 1)',
+              'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
           className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 w-[calc((100%-12px)/5)] px-0.5 will-change-transform"
         >
           <div
-            className="relative flex h-full w-full flex-col items-center overflow-hidden rounded-full border border-white/95 bg-gradient-to-b from-white/95 via-cyan-50/76 to-emerald-50/52 shadow-[inset_0_2.5px_0_rgba(255,255,255,1),inset_0_-2.5px_4px_rgba(14,165,233,0.16)] dark:border-cyan-300/60 dark:from-cyan-400/38 dark:via-sky-500/26 dark:to-emerald-500/20 dark:shadow-[inset_0_2.5px_0_rgba(224,247,254,0.58),inset_0_-2.5px_4px_rgba(16,185,129,0.22)]"
-            style={{ boxShadow: '0 10px 26px var(--studio-accent-glow)' }}
+            className="relative flex h-full w-full flex-col items-center overflow-hidden rounded-full border border-white bg-gradient-to-b from-white via-sky-50/88 to-cyan-100/72 shadow-[0_10px_24px_rgba(14,165,233,0.28),inset_0_3px_0_rgba(255,255,255,1),inset_0_-3px_6px_rgba(56,189,248,0.28),inset_1.5px_0_0_rgba(255,255,255,0.92)] dark:border-cyan-200/65 dark:from-cyan-300/46 dark:via-sky-400/26 dark:to-indigo-400/24 dark:shadow-[0_10px_26px_rgba(34,211,238,0.32),inset_0_3px_0_rgba(224,247,254,0.68),inset_0_-3px_6px_rgba(16,185,129,0.28)]"
           >
-            <span className="pointer-events-none absolute inset-x-1.5 top-0.5 h-1/2 rounded-full bg-gradient-to-b from-white/55 to-transparent dark:from-white/18" />
-            {/* Gliding water specular highlight on every tab switch */}
+            <span className="pointer-events-none absolute inset-x-1.5 top-0.5 h-[54%] rounded-full bg-gradient-to-b from-white/95 to-transparent dark:from-white/36" />
             {glidePulse > 0 && (
               <span
                 key={glidePulse}
-                className="animate-droplet-glint pointer-events-none absolute inset-y-0 left-0 w-2/3 bg-gradient-to-r from-transparent via-white/75 to-transparent dark:via-cyan-200/50"
+                className="animate-droplet-glint pointer-events-none absolute inset-y-0 left-0 w-2/3 bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-cyan-100/55"
               />
             )}
-            {/* Tri-Science Prism Accent Filament along top capsule arc */}
             <span
-              className="relative z-10 mt-[3px] h-[3px] w-9 rounded-full"
+              className="relative z-10 mt-[3px] h-[2.5px] w-9 rounded-full"
               style={{
-                background: 'linear-gradient(90deg, #10B981 0%, #22D3EE 52%, #F59E0B 100%)',
-                boxShadow: '0 0 10px rgba(34, 211, 238, 0.72)',
+                background: 'linear-gradient(90deg, #10B981 0%, #22D3EE 52%, #818CF8 100%)',
+                boxShadow: '0 0 10px rgba(34, 211, 238, 0.78)',
               }}
             />
           </div>
@@ -204,15 +201,15 @@ export const BottomNav = memo(function BottomNav({
               className={`tactile-press relative z-10 flex h-full min-w-0 flex-col items-center justify-center gap-0.5 rounded-full px-1 pt-1 transition-colors duration-200 ${
                 isActive
                   ? 'text-[#07142B] dark:text-white'
-                  : 'text-[#0B234A]/68 hover:bg-white/25 hover:text-[#07142B] dark:text-sky-100/72 dark:hover:bg-white/8 dark:hover:text-white'
+                  : 'text-[#0B234A]/68 hover:bg-white/30 hover:text-[#07142B] dark:text-sky-100/70 dark:hover:bg-white/[0.08] dark:hover:text-white'
               }`}
             >
               <span
                 style={{
-                  transition: 'transform 380ms cubic-bezier(0.32, 1.44, 0.56, 1), opacity 200ms ease',
+                  transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease',
                 }}
                 className={`relative flex items-center justify-center ${
-                  isActive ? '-translate-y-[2.5px] scale-[1.15]' : 'scale-95 opacity-80'
+                  isActive ? '-translate-y-[1.5px] scale-[1.10]' : 'scale-95 opacity-80'
                 }`}
               >
                 <Icon active={isActive} className="h-[20px] w-[20px]" />
@@ -222,8 +219,8 @@ export const BottomNav = memo(function BottomNav({
                       id === 'missed'
                         ? 'bg-amber-500'
                         : id === 'papers'
-                          ? 'bg-sky-600'
-                          : 'bg-emerald-600'
+                          ? 'bg-sky-500'
+                          : 'bg-emerald-500'
                     }`}
                   >
                     {badgeCount > 9 ? '9+' : badgeCount}

@@ -63,25 +63,25 @@ export function WealthMarketplaceSection({
 
   return (
     <div className="min-w-0 w-full space-y-4">
-      <div className="ios-glass ios-glass-prism-rim min-w-0 space-y-3 rounded-[30px] p-4 sm:p-5">
+      <div className="wealth-card min-w-0 space-y-3 rounded-[30px] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-brand text-lg font-bold text-[#07142B] dark:text-white">
               Luxury Goods & Lifestyle Marketplace
             </h2>
-            <p className="text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+            <p className="text-xs font-medium text-[#0B234A]/65 dark:text-sky-200/70">
               Timepieces, real estate, studio tech, aviation & yachts · Available cash{' '}
               <strong className="text-emerald-700 dark:text-emerald-300">
                 <WealthAmount amountUsd={wealth.liquidCashUsd} mode={mode} usdToLkr={usdToLkr} inline />
               </strong>
             </p>
           </div>
-          <span className="tabular-nums text-xs font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+          <span className="tabular-nums text-xs font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
             {filtered.length} listings
           </span>
         </div>
 
-        <div className="flex w-full min-w-0 gap-1.5 overflow-x-auto pb-1">
+        <div className="no-scrollbar flex w-full min-w-0 gap-1.5 overflow-x-auto pb-1">
           {LUX_CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -90,10 +90,10 @@ export function WealthMarketplaceSection({
                 haptics.tick();
                 setCategory(cat);
               }}
-              className={`tactile-press shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition whitespace-nowrap ${
+              className={`tactile-press shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap ${
                 category === cat
-                  ? 'bg-blue-600 text-white shadow-[0_6px_14px_rgba(37,99,235,0.28)] dark:bg-blue-500'
-                  : 'ios-glass-tile text-[#0B234A]/85 dark:text-sky-100/90'
+                  ? 'wealth-nav-active'
+                  : 'wealth-tile text-[#0B234A]/85 dark:text-sky-100/90'
               }`}
             >
               {cat}
@@ -134,10 +134,10 @@ export function WealthMarketplaceSection({
           return (
             <div
               key={item.id}
-              className="ios-glass ios-glass-prism-rim flex min-w-0 flex-col justify-between overflow-hidden rounded-[28px] p-3.5 transition hover:-translate-y-0.5"
+              className="perf-catalog-card wealth-card flex min-w-0 flex-col justify-between overflow-hidden rounded-[32px] p-3.5"
             >
               <div className="min-w-0">
-                <div className="relative">
+                <div className="wealth-showroom-frame relative rounded-[24px] p-1">
                   <LuxuryAssetArt
                     brand={item.brand}
                     name={item.name}
@@ -152,10 +152,10 @@ export function WealthMarketplaceSection({
                       onToggleWishlist(item.id);
                     }}
                     aria-label={isWish ? 'Remove from wishlist' : 'Save to wishlist'}
-                    className="absolute right-2.5 top-8 rounded-full bg-[#04102B]/70 p-1.5 text-white backdrop-blur-md transition hover:bg-[#04102B]"
+                    className="absolute right-2.5 top-8 rounded-full border border-white/65 bg-white/75 p-1.5 text-[#0B234A] shadow-sm transition-colors hover:bg-white dark:border-white/25 dark:bg-[#04102B]/75 dark:text-white dark:hover:bg-[#04102B]"
                   >
                     <Heart
-                      className={`h-3.5 w-3.5 ${isWish ? 'fill-rose-500 text-rose-500' : 'text-sky-100'}`}
+                      className={`h-3.5 w-3.5 ${isWish ? 'fill-rose-500 text-rose-500' : 'text-[#0B234A]/80 dark:text-sky-100'}`}
                     />
                   </button>
                 </div>
@@ -174,7 +174,7 @@ export function WealthMarketplaceSection({
                 </div>
               </div>
 
-              <div className="mt-3 flex items-end justify-between gap-2 border-t border-white/40 pt-3 dark:border-sky-300/15">
+              <div className="wealth-hairline-divider mt-3 flex items-end justify-between gap-2 border-t pt-3">
                 <div className="min-w-0 flex-1">
                   <WealthAmount
                     amountUsd={item.priceUsd}
@@ -204,7 +204,7 @@ export function WealthMarketplaceSection({
                     haptics.tick();
                     setSelectedItem(item);
                   }}
-                  className="tactile-press shrink-0 rounded-full bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-[0_6px_14px_rgba(37,99,235,0.28)] dark:bg-blue-500 whitespace-nowrap"
+                  className="wealth-cta-primary tactile-press shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold whitespace-nowrap"
                 >
                   Inspect
                 </button>
@@ -225,7 +225,7 @@ export function WealthMarketplaceSection({
           <div>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-amber-600 dark:text-amber-300">
+                <p className="wealth-gold-text text-[11px] font-bold uppercase tracking-[0.14em]">
                   {selectedItem.category} · {selectedItem.origin}
                 </p>
                 <h3 className="font-brand mt-0.5 text-xl font-bold text-[#07142B] dark:text-white">
@@ -254,7 +254,7 @@ export function WealthMarketplaceSection({
               {selectedItem.description}
             </p>
 
-            <div className="ios-glass-tile mt-4 space-y-2 rounded-[22px] p-3.5 text-xs">
+            <div className="wealth-tile mt-4 space-y-2 rounded-[22px] p-3.5 text-xs">
               {selectedItem.specs.map((spec) => (
                 <div key={spec.label} className="flex justify-between gap-2">
                   <span className="text-[#0B234A]/65 dark:text-sky-200/70">{spec.label}</span>

@@ -35,25 +35,25 @@ export function WealthCareerSection({
 
   return (
     <div className="min-w-0 w-full space-y-4 sm:space-y-5">
-      {/* Executive Role Summary */}
-      <div className="ios-glass-hero ios-glass-prism-rim min-w-0 w-full overflow-hidden rounded-[34px] p-4 sm:p-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Executive Role Summary — Pearl-Champagne / Smoked-Sapphire Liquid Glass */}
+      <div className="wealth-hero-surface min-w-0 w-full rounded-[38px] p-4 sm:p-6">
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-[#8F6507] dark:text-[#E8C76A]">
               <Briefcase className="h-4 w-4 shrink-0" />
               <span className="truncate">{currentRank.department}</span>
             </div>
             <h2 className="font-brand mt-1 truncate text-2xl font-bold tracking-tight text-[#07142B] dark:text-white">
               {currentRank.title}
             </h2>
-            <p className="mt-0.5 text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+            <p className="mt-0.5 text-xs font-medium text-[#0B234A]/70 dark:text-sky-100/72">
               Career ranks unlock strictly from verified study output — never purchased with cash.
             </p>
           </div>
 
           <div className="grid min-w-0 grid-cols-2 gap-2 sm:gap-3 sm:text-right">
-            <div className="ios-glass-tile min-w-0 overflow-hidden rounded-[22px] px-3 py-2 sm:px-4 sm:py-2.5">
-              <div className="truncate text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+            <div className="wealth-tile min-w-0 overflow-hidden rounded-[24px] px-3 py-2.5 sm:px-4">
+              <div className="truncate text-[11px] font-semibold text-[#0B234A]/68 dark:text-sky-100/70">
                 Weekly Salary
               </div>
               <WealthAmount
@@ -61,33 +61,33 @@ export function WealthCareerSection({
                 mode={mode}
                 usdToLkr={usdToLkr}
                 primaryClassName="font-brand mt-0.5 text-sm sm:text-base font-bold text-emerald-700 dark:text-emerald-300"
-                secondaryClassName="text-[10px] text-[#0B234A]/70 dark:text-sky-200/75"
+                secondaryClassName="text-[10px] text-[#0B234A]/60 dark:text-sky-100/65"
               />
             </div>
-            <div className="ios-glass-tile min-w-0 overflow-hidden rounded-[22px] px-3 py-2 sm:px-4 sm:py-2.5">
-              <div className="truncate text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+            <div className="wealth-tile min-w-0 overflow-hidden rounded-[24px] px-3 py-2.5 sm:px-4">
+              <div className="truncate text-[11px] font-semibold text-[#8F6507] dark:text-[#E8C76A]/80">
                 Monthly Bonus
               </div>
               <WealthAmount
                 amountUsd={currentRank.monthlyDividendUsd}
                 mode={mode}
                 usdToLkr={usdToLkr}
-                primaryClassName="font-brand mt-0.5 text-sm sm:text-base font-bold text-blue-700 dark:text-cyan-300"
-                secondaryClassName="text-[10px] text-[#0B234A]/70 dark:text-sky-200/75"
+                primaryClassName="font-brand mt-0.5 text-sm sm:text-base font-bold text-[#8F6507] dark:text-[#F5DF9A]"
+                secondaryClassName="text-[10px] text-[#0B234A]/60 dark:text-sky-100/65"
               />
             </div>
           </div>
         </div>
 
         {/* Next Promotion Requirements */}
-        <div className="mt-5 border-t border-white/40 pt-4 dark:border-sky-300/15">
+        <div className="relative z-10 mt-5 border-t border-[var(--wealth-hairline)] pt-4">
           <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
             <span className="font-brand min-w-0 truncate text-sm font-bold text-[#07142B] dark:text-white">
               {nextRank ? `Promotion Target · ${nextRank.title}` : 'Top Academic Rank Achieved'}
             </span>
-            <span className="shrink-0 tabular-nums text-xs font-semibold text-[#0B234A]/75 dark:text-sky-200/80">
+            <span className="shrink-0 tabular-nums text-xs font-semibold text-[#0B234A]/72 dark:text-sky-100/75">
               Lifetime Payroll Paid:{' '}
-              <strong className="text-[#07142B] dark:text-white">
+              <strong className="text-[#8F6507] dark:text-[#F8E3A3]">
                 <WealthAmount
                   amountUsd={emp.lifetimeSalaryPaidUsd}
                   mode={mode}
@@ -129,23 +129,23 @@ export function WealthCareerSection({
                 pct: streakPct,
               },
             ].map(({ icon: Icon, label, cur, req, pct }) => (
-              <div key={label} className="ios-glass-tile min-w-0 overflow-hidden rounded-[22px] p-3 sm:p-3.5">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-[#0B234A]/75 dark:text-sky-200/80">
+              <div key={label} className="wealth-tile min-w-0 overflow-hidden rounded-[24px] p-3 sm:p-3.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[#0B234A]/72 dark:text-sky-100/75">
                   <span className="flex min-w-0 items-center gap-1.5 truncate">
-                    <Icon className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-cyan-300" />
+                    <Icon className="h-3.5 w-3.5 shrink-0 text-[#B0800F] dark:text-[#E8C76A]" />
                     <span className="truncate">{label}</span>
                   </span>
-                  <span className="shrink-0 tabular-nums">{pct}%</span>
+                  <span className="shrink-0 tabular-nums text-[#07142B] dark:text-white">{pct}%</span>
                 </div>
                 <div className="mt-1.5 truncate tabular-nums text-sm font-bold text-[#07142B] dark:text-white">
                   {cur}{' '}
-                  <span className="text-xs font-normal text-[#0B234A]/60 dark:text-sky-200/65">
+                  <span className="text-xs font-normal text-[#0B234A]/58 dark:text-sky-100/60">
                     / {req}
                   </span>
                 </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-blue-950/12 dark:bg-sky-300/14">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#0B234A]/10 dark:bg-white/12">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-blue-600 via-cyan-400 to-emerald-400 transition-all duration-500"
+                    className="liquid-bar h-full rounded-full bg-gradient-to-r from-[#10B981] via-[#06B6D4] to-[#D4AF37] dark:from-[#34D399] dark:via-[#22D3EE] dark:to-[#E8C76A]"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
@@ -156,12 +156,12 @@ export function WealthCareerSection({
       </div>
 
       {/* Complete 10-Rank Career Ladder */}
-      <div className="ios-glass ios-glass-prism-rim min-w-0 w-full overflow-hidden rounded-[30px] p-3.5 sm:p-5">
+      <div className="wealth-card min-w-0 w-full overflow-hidden rounded-[34px] p-3.5 sm:p-5">
         <div className="mb-3 flex min-w-0 items-center justify-between gap-2">
           <h3 className="font-brand min-w-0 truncate text-sm font-bold text-[#07142B] dark:text-white">
             Academic Compensation Ladder
           </h3>
-          <span className="shrink-0 tabular-nums text-xs font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+          <span className="shrink-0 tabular-nums text-xs font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
             Rank {currentRank.order + 1} / {CAREER_RANKS.length}
           </span>
         </div>
@@ -173,9 +173,9 @@ export function WealthCareerSection({
             return (
               <div
                 key={rank.id}
-                className={`ios-glass-tile min-w-0 w-full overflow-hidden rounded-[22px] p-3 sm:p-3.5 transition ${
+                className={`wealth-tile min-w-0 w-full overflow-hidden rounded-[22px] p-3 sm:p-3.5 transition ${
                   isCurrent
-                    ? '!border-emerald-500/70 !bg-emerald-500/12'
+                    ? '!border-amber-400/65 !bg-amber-500/10'
                     : unlocked
                       ? ''
                       : 'opacity-70'
