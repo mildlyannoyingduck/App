@@ -89,6 +89,10 @@ export interface SmartSlotPickerPayload {
   prefillDateISO?: string;
   prefillStartTime?: string;
   prefillEndTime?: string;
+  minDateISO?: string;
+  minStartTimeOnMinDate?: string;
+  maxDateISO?: string;
+  siblingDateBoundsByOrder?: Record<number, { minDateISO?: string; maxDateISO?: string }>;
 }
 
 interface SmartSlotPickerSheetProps {
@@ -251,6 +255,9 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
       allowOvernight,
       excludedDays,
       excludedTimeWindows,
+      minDateISO: target.minDateISO,
+      minStartTimeOnMinDate: target.minStartTimeOnMinDate,
+      maxDateISO: target.maxDateISO,
     });
     if (scanSpin === 0 || list.length <= 1) return list;
     const shift = scanSpin % list.length;
@@ -352,10 +359,11 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
             allowOvernight,
             excludedDays,
             excludedTimeWindows,
+            siblingDateBoundsByOrder: target.siblingDateBoundsByOrder,
           })
         : [];
 
-    // Apply per-session shuffle rotation on unlocked items
+    // Apply per-session shuffle rotation on unlocked items with monotonic bounds from neighboring items
     const resolvedByIdx = new Map<number, SlotSuggestion>();
     for (const [idxStr, lockedSug] of Object.entries(lockedByDayIdx)) {
       resolvedByIdx.set(Number(idxStr), lockedSug);
@@ -364,6 +372,18 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
       const idx = sug.seriesDayIndex ?? 1;
       const shuffleShift = shuffleOffsetByDayIdx[idx] ?? 0;
       if (shuffleShift > 0) {
+        const sibBound = target.siblingDateBoundsByOrder?.[idx];
+        let lowerDate = sibBound?.minDateISO;
+        let upperDate = sibBound?.maxDateISO;
+        for (const [otherIdx, otherSug] of resolvedByIdx.entries()) {
+          if (!otherSug.dateISO) continue;
+          if (otherIdx < idx && (!lowerDate || otherSug.dateISO > lowerDate)) {
+            lowerDate = otherSug.dateISO;
+          }
+          if (otherIdx > idx && (!upperDate || otherSug.dateISO < upperDate)) {
+            upperDate = otherSug.dateISO;
+          }
+        }
         const altCands = suggestSlotsForTask({
           slots: virtualBusySlots,
           subject: target.subject,
@@ -380,6 +400,8 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
           allowOvernight,
           excludedDays,
           excludedTimeWindows,
+          minDateISO: lowerDate,
+          maxDateISO: upperDate,
         });
         const alt = altCands[shuffleShift % Math.max(1, altCands.length)];
         if (alt) {

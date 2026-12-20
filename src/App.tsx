@@ -140,8 +140,6 @@ import {
   SuggestedWeeklyTaskPlan,
   suggestRecallCadence,
   suggestSlotsForTask,
-  suggestWeekRebalancePlan,
-  WeekRebalanceProposalItem,
 } from './utils/schedulerEngine';
 import { buildCutSessionPlan, CutSessionPayload } from './utils/sessionCutUtils';
 import { evaluateSeriesMomentum, isSessionDoneForSeries } from './utils/seriesAnalytics';
@@ -418,10 +416,6 @@ export default function App() {
   const undoTimerRef = useRef<number | null>(null);
   const [userTemplates, setUserTemplates] = useState<SeriesTemplate[]>(() => loadSeriesTemplates());
   const [liveFocusSlotId, setLiveFocusSlotId] = useState<string | null>(null);
-  const [rebalanceProposals, setRebalanceProposals] = useState<WeekRebalanceProposalItem[] | null>(
-    null,
-  );
-  const [rebalanceExcludedTimes, setRebalanceExcludedTimes] = useState<TimeExclusionWindow[]>([]);
   const [slotPickerState, setSlotPickerState] = useState<{
     payload: SmartSlotPickerPayload;
     onConfirm: (sug: SlotSuggestion) => void;
@@ -4898,63 +4892,6 @@ export default function App() {
     [handleToggleSlotComplete, pushUndo, showLeagueBanner],
   );
 
-  const handleRebalanceWeek = useCallback(() => {
-    setRebalanceExcludedTimes([]);
-    const proposals = suggestWeekRebalancePlan({
-      slots: slotsRef.current,
-      fridayAnchor: fridayAnchorRef.current,
-      fridayOverrides: fridayOverridesRef.current,
-    });
-    if (proposals.length === 0) {
-      showLeagueBanner('Week is already balanced cleanly', 'win');
-      return;
-    }
-    setRebalanceProposals(proposals);
-  }, [showLeagueBanner]);
-
-  const handleChangeRebalanceExcludedTimes = useCallback((next: TimeExclusionWindow[]) => {
-    setRebalanceExcludedTimes(next);
-    const proposals = suggestWeekRebalancePlan({
-      slots: slotsRef.current,
-      fridayAnchor: fridayAnchorRef.current,
-      fridayOverrides: fridayOverridesRef.current,
-      excludedTimeWindows: next,
-    });
-    setRebalanceProposals(proposals);
-  }, []);
-
-  const handleApplyRebalance = useCallback(() => {
-    if (!rebalanceProposals || rebalanceProposals.length === 0) {
-      setRebalanceProposals(null);
-      setRebalanceExcludedTimes([]);
-      return;
-    }
-    pushUndo('Rebalance week');
-    const byId = new Map(rebalanceProposals.map((p) => [p.slotId, p]));
-    setSlots((prev) =>
-      prev.map((s) => {
-        const p = byId.get(s.id);
-        if (!p) return s;
-        return {
-          ...s,
-          day: p.newDay,
-          specificDateISO: s.specificDateISO ? p.newDateISO : undefined,
-          startTime: p.newStartTime,
-          endTime: p.newEndTime,
-        };
-      }),
-    );
-    const movedCount = rebalanceProposals.length;
-    setRebalanceProposals(null);
-    setRebalanceExcludedTimes([]);
-    haptics.success();
-    showLeagueBanner(
-      `Rebalanced ${movedCount} Session${movedCount > 1 ? 's' : ''}`,
-      'win',
-      'Tap Undo bottom pill anytime to revert',
-    );
-  }, [pushUndo, rebalanceProposals, showLeagueBanner]);
-
   const handleConvertMissedToCoverSeries = useCallback(
     (item: MissedLessonItem) => {
       pushUndo(`Convert "${item.title}" to Cover Series`);
@@ -5555,7 +5492,6 @@ export default function App() {
               onConvertSlotToSeries={handleConvertSlotToSeries}
               onOpenMissedPage={handleGoToMissed}
               onOpenAutoPlanDay={handleOpenAutoPlanDay}
-              onRebalanceWeek={handleRebalanceWeek}
               onStartFocusSession={handleStartFocusSession}
               onRequestCutSlot={handleRequestCutSlot}
             />
@@ -5598,7 +5534,6 @@ export default function App() {
               onDeleteUserTemplate={handleDeleteUserTemplate}
               onPushUndo={pushUndo}
               onStartFocusSession={handleStartFocusSession}
-              onRebalanceWeek={handleRebalanceWeek}
               onCreateWrapUpRescueSeries={handleCreateWrapUpRescueSeries}
             />
           )}
@@ -5982,101 +5917,6 @@ export default function App() {
               onClose={() => setCutSessionState(null)}
             />
           </ViewErrorBoundary>
-        )}
-
-        {rebalanceProposals && (
-          <CrystalSheet
-            open
-            onClose={() => {
-              setRebalanceProposals(null);
-              setRebalanceExcludedTimes([]);
-            }}
-            maxWidthClass="max-w-lg"
-          >
-            <div className="p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4.5 w-4.5 text-cyan-600 dark:text-cyan-300" />
-                  <h3 className="font-brand text-base font-bold text-[#07142B] dark:text-white">
-                    Rebalance Week Preview ({rebalanceProposals.length})
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRebalanceProposals(null);
-                    setRebalanceExcludedTimes([]);
-                  }}
-                  aria-label="Close rebalance preview"
-                  className="ios-glass-control inline-flex h-8 w-8 items-center justify-center rounded-full text-[#07142B] dark:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <p className="mb-3 text-xs text-[#0B234A]/75 dark:text-sky-200/75">
-                Classes, school, and completed sessions stay anchored. Here is the smoother, conflict-free placement for upcoming self-study sessions:
-              </p>
-              <div className="mb-3">
-                <TimeExclusionPicker
-                  value={rebalanceExcludedTimes}
-                  onChange={handleChangeRebalanceExcludedTimes}
-                  title="Exclude Times · Updates rebalance preview"
-                />
-              </div>
-              {rebalanceProposals.length === 0 ? (
-                <div className="ios-glass-control rounded-2xl px-4 py-5 text-center text-xs text-[#0B234A]/75 dark:text-sky-200/80">
-                  No open moves outside your excluded windows. Adjust excluded times or keep current slots.
-                </div>
-              ) : (
-                <div className="max-h-60 space-y-2 overflow-y-auto pr-1">
-                  {rebalanceProposals.map((item) => (
-                    <div
-                      key={item.slotId}
-                      className="ios-glass-control flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-[#07142B] dark:text-white">
-                          {item.title}
-                        </p>
-                        <p className="truncate text-[10.5px] text-[#0B234A]/65 dark:text-sky-200/65">
-                          {item.oldDay} {item.oldTimeLabel}
-                        </p>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p className="font-bold text-cyan-700 dark:text-cyan-300">
-                          → {item.newDay} {formatTime12h(item.newStartTime)}
-                        </p>
-                        <p className="text-[10px] text-[#0B234A]/60 dark:text-sky-200/60">
-                          {formatDuration(item.durationMins)}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="mt-4 flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRebalanceProposals(null);
-                    setRebalanceExcludedTimes([]);
-                  }}
-                  className="ios-glass-control rounded-full px-4 py-2 text-xs font-semibold text-[#07142B] dark:text-white"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={rebalanceProposals.length === 0}
-                  onClick={handleApplyRebalance}
-                  className="tactile-press inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 px-4 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-45"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Apply Rebalance
-                </button>
-              </div>
-            </div>
-          </CrystalSheet>
         )}
 
         {slotPickerState && (

@@ -1106,6 +1106,21 @@
 .android-webview .ios-glass-dock {
   backdrop-filter: blur(16px) saturate(185%);
   -webkit-backdrop-filter: blur(16px) saturate(185%);
+  transform: translate3d(0, 0, 0);
+}
+
+/* Pause live backdrop-blur readback strictly behind modal scrims on Android WebView
+   so opening a Timetable session or sheet never flashes frame 1 */
+.android-webview.overlay-active .ios-glass-topbar,
+.android-webview.overlay-active .ios-glass-dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.android-webview .animate-sheet-in,
+.android-webview .animate-sheet-out {
+  contain: none;
+  isolation: isolate;
 }
 
 /* Rich luminous frosted backing when blur is disabled on cards/chrome */
@@ -1171,7 +1186,7 @@
 }
 
 /* =====================================================================
- * v8.0.8 LIQUID WATER MOTION ENGINE
+ * v8.0.9 LIQUID WATER MOTION ENGINE
  * Pure GPU-composited (transform + opacity) calm, viscous fluid physics:
  * Zero robotic snaps, zero rubbery overshoot.
  * ===================================================================== */
@@ -1266,8 +1281,8 @@
 /* Buoyant Sheet & Modal Motion */
 @keyframes sheetSlideIn {
   0% {
-    opacity: 0.01;
-    transform: translate3d(0, 22px, 0) scale(0.98);
+    opacity: 0.12;
+    transform: translate3d(0, 32px, 0) scale(0.976);
   }
   100% {
     opacity: 1;
@@ -1282,13 +1297,13 @@
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, 24px, 0) scale(0.975);
+    transform: translate3d(0, 28px, 0) scale(0.972);
   }
 }
 
 @keyframes scrimFadeIn {
   0% {
-    opacity: 0.01;
+    opacity: 0.08;
   }
   100% {
     opacity: 1;
@@ -1335,45 +1350,45 @@
 
 @keyframes overlayEnter {
   0% {
-    opacity: 0.01;
-    transform: translate3d(0, 14px, 0);
+    opacity: 0.14;
+    transform: translate3d(0, 18px, 0) scale(0.988);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes tabEnterRight {
   0% {
-    opacity: 0;
-    transform: translate3d(24px, 0, 0);
+    opacity: 0.1;
+    transform: translate3d(26px, 0, 0) scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes tabEnterLeft {
   0% {
-    opacity: 0;
-    transform: translate3d(-24px, 0, 0);
+    opacity: 0.1;
+    transform: translate3d(-26px, 0, 0) scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
 @keyframes panelFadeSlide {
   0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0);
+    opacity: 0.08;
+    transform: translate3d(0, 12px, 0) scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -1484,7 +1499,7 @@
 }
 
 .animate-sheet-in {
-  animation: sheetSlideIn 240ms var(--ease-viscous) both;
+  animation: sheetSlideIn 300ms var(--ease-water-glide) both;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
@@ -1492,7 +1507,7 @@
 }
 
 .animate-sheet-out {
-  animation: sheetSlideOut 180ms cubic-bezier(0.4, 0, 0.8, 0.6) forwards;
+  animation: sheetSlideOut 200ms cubic-bezier(0.4, 0, 0.78, 0.55) forwards;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
@@ -1500,57 +1515,57 @@
 }
 
 .animate-scrim-in {
-  animation: scrimFadeIn 180ms var(--ease-viscous) both;
+  animation: scrimFadeIn 220ms var(--ease-water-glide) both;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: opacity;
 }
 
 .animate-scrim-out {
-  animation: scrimFadeOut 160ms ease-out forwards;
+  animation: scrimFadeOut 180ms ease-out forwards;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: opacity;
 }
 
 .animate-water-bubble-in {
-  animation: waterBubbleIn 290ms var(--ease-water-glide) backwards;
+  animation: waterBubbleIn 320ms var(--ease-water-glide) backwards;
 }
 
 .animate-water-bubble-out {
-  animation: waterBubbleOut 170ms cubic-bezier(0.4, 0, 0.9, 0.5) forwards;
+  animation: waterBubbleOut 190ms cubic-bezier(0.4, 0, 0.9, 0.5) forwards;
 }
 
 .animate-overlay-in {
-  animation: overlayEnter 220ms var(--ease-viscous) backwards;
+  animation: overlayEnter 280ms var(--ease-water-glide) backwards;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
 }
 
 .animate-sheet-fade-in {
-  animation: overlayEnter 240ms var(--ease-water-glide) backwards;
+  animation: overlayEnter 280ms var(--ease-water-glide) backwards;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   will-change: transform, opacity;
 }
 
 .animate-tab-right {
-  animation: tabEnterRight 260ms var(--ease-viscous) backwards;
+  animation: tabEnterRight 300ms var(--ease-water-glide) backwards;
 }
 
 .animate-tab-left {
-  animation: tabEnterLeft 260ms var(--ease-viscous) backwards;
+  animation: tabEnterLeft 300ms var(--ease-water-glide) backwards;
 }
 
 .animate-panel-in,
 .animate-panel-switch {
-  animation: panelFadeSlide 240ms var(--ease-viscous) backwards;
+  animation: panelFadeSlide 280ms var(--ease-water-glide) backwards;
 }
 
 .animate-card-cascade {
-  animation: cardCascadeIn 230ms var(--ease-viscous) backwards;
-  animation-delay: calc(min(var(--stagger-i, 0), 4) * 22ms);
+  animation: cardCascadeIn 260ms var(--ease-water-glide) backwards;
+  animation-delay: calc(min(var(--stagger-i, 0), 4) * 24ms);
 }
 
 .animate-glint-pass {

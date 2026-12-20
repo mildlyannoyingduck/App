@@ -682,6 +682,9 @@ export function suggestSlotsForTask(options: {
   allowOvernight?: boolean;
   excludedDays?: DayOfWeek[];
   excludedTimeWindows?: TimeExclusionWindow[];
+  minDateISO?: string;
+  maxDateISO?: string;
+  minStartTimeOnMinDate?: string;
 }): SlotSuggestion[] {
   const {
     slots,
@@ -700,6 +703,9 @@ export function suggestSlotsForTask(options: {
     allowOvernight = false,
     excludedDays = [],
     excludedTimeWindows = [],
+    minDateISO,
+    maxDateISO,
+    minStartTimeOnMinDate,
   } = options;
 
   const excludedBusy = expandTimeExclusionsToBusyIntervals(excludedTimeWindows);
@@ -709,10 +715,12 @@ export function suggestSlotsForTask(options: {
     : fridayWeekMode;
 
   const todayISO = getTodayISO(now);
-  const scanBaseISO =
+  const rawScanBaseISO =
     scanWeekOffset > 0
       ? addWeeksISO(getMondayISOForDate(todayISO), scanWeekOffset)
       : todayISO;
+  const scanBaseISO =
+    minDateISO && minDateISO > rawScanBaseISO ? minDateISO : rawScanBaseISO;
   const currentMin =
     scanWeekOffset > 0 || options.startFromDay
       ? 0
@@ -722,6 +730,8 @@ export function suggestSlotsForTask(options: {
 
   for (let offset = 0; offset < safeScanDays; offset++) {
     const dateISO = addDaysISO(scanBaseISO, offset);
+    if (minDateISO && dateISO < minDateISO) continue;
+    if (maxDateISO && dateISO > maxDateISO) continue;
     const day = getDayOfWeek(parseISODateLocal(dateISO));
     if (excludedDays.includes(day)) continue;
     const offsetFromToday = diffDaysISO(todayISO, dateISO);
@@ -733,7 +743,12 @@ export function suggestSlotsForTask(options: {
     const nextDateISO = addDaysISO(dateISO, 1);
     const nextDaySchedule = getActiveSlotsForExactDate(slots, nextDateISO, resolver);
     const nextDay = getDayOfWeek(parseISODateLocal(nextDateISO));
-    const minAfter = scanWeekOffset === 0 && offset === 0 && dateISO === todayISO ? currentMin : 0;
+    const baseMinAfter = dateISO === todayISO && scanWeekOffset === 0 ? currentMin : 0;
+    const siblingMinAfter =
+      minDateISO && dateISO === minDateISO && minStartTimeOnMinDate
+        ? toMinutes(minStartTimeOnMinDate)
+        : 0;
+    const minAfter = Math.max(baseMinAfter, siblingMinAfter);
 
     const dayCands = findDayCandidates({
       slots: activeDaySchedule,
@@ -776,6 +791,11 @@ export function suggestSlotsForTask(options: {
   // If still nothing found and allowOvernight wasn't tried yet, allow overnight cross-midnight bridge automatically
   if (scoredResults.length === 0 && !allowOvernight) {
     return suggestSlotsForTask({ ...options, timePreference: 'any', allowOvernight: true });
+  }
+
+  // If strict sibling window had zero room (e.g. tight gap between S1 and S3), widen past maxDateISO before giving up
+  if (scoredResults.length === 0 && maxDateISO) {
+    return suggestSlotsForTask({ ...options, maxDateISO: undefined, timePreference: 'any' });
   }
 
   scoredResults.sort((a, b) => b._score - a._score);
@@ -920,6 +940,7 @@ export function suggestMultiDaySeriesSlots(options: {
   allowOvernight?: boolean;
   excludedDays?: DayOfWeek[];
   excludedTimeWindows?: TimeExclusionWindow[];
+  siblingDateBoundsByOrder?: Record<number, { minDateISO?: string; maxDateISO?: string }>;
 }): SlotSuggestion[] {
   const {
     slots,
@@ -941,6 +962,7 @@ export function suggestMultiDaySeriesSlots(options: {
     allowOvernight = false,
     excludedDays = [],
     excludedTimeWindows = [],
+    siblingDateBoundsByOrder,
   } = options;
   const excludedBusy = expandTimeExclusionsToBusyIntervals(excludedTimeWindows);
 
@@ -1042,6 +1064,13 @@ export function suggestMultiDaySeriesSlots(options: {
         allowOvernight,
       });
 
+      const sibBound = siblingDateBoundsByOrder?.[seriesDayIdx];
+      const sibMinDate = sibBound?.minDateISO;
+      const sibMaxDate = sibBound?.maxDateISO;
+      const violatesSibMin = Boolean(sibMinDate && dateISO < sibMinDate);
+      const violatesSibMax = Boolean(sibMaxDate && dateISO > sibMaxDate);
+      const sibPenalty = (violatesSibMin ? -2500 : 0) + (violatesSibMax ? -2200 : 0);
+
       const dateTag = dateISO === todayISO ? 'Today' : `${day} ${formatShortDateISO(dateISO)}`;
       for (const cand of dayCands) {
         const sameDayPenalty = usedDates.has(dateISO) ? -450 : 0;
@@ -1050,7 +1079,7 @@ export function suggestMultiDaySeriesSlots(options: {
           Boolean(prevPickedDate) &&
           dateISO === prevPickedDate &&
           cand.startMin >= prevPickedEndMin;
-        const isMonotonic = isStrictlyAfterDate || isSameDayAfterPrev;
+        const isMonotonic = (isStrictlyAfterDate || isSameDayAfterPrev) && !violatesSibMin;
 
         let multiWeekScoreAdj = 0;
         if (shouldSpread && horizonDays > 7) {
@@ -1089,6 +1118,7 @@ export function suggestMultiDaySeriesSlots(options: {
             cand.score +
             sameDayPenalty +
             (isStrictlyAfterDate ? 60 : isSameDayAfterPrev ? 10 : -2000) +
+            sibPenalty +
             capPenalty +
             horizonCrunchPenalty +
             multiWeekScoreAdj,
@@ -1955,106 +1985,3 @@ export function evaluateSchedulePreflight(params: {
     prereqWarning,
   };
 }
-
-export interface WeekRebalanceProposalItem {
-  slotId: string;
-  title: string;
-  subject: SubjectId;
-  oldDay: DayOfWeek;
-  oldTimeLabel: string;
-  newDay: DayOfWeek;
-  newDateISO?: string;
-  newStartTime: string;
-  newEndTime: string;
-  durationMins: number;
-}
-
-export function suggestWeekRebalancePlan(options: {
-  slots: TimetableSlot[];
-  fridayAnchor?: FridayAnchor;
-  fridayOverrides?: FridayWeekOverrides;
-  excludedTimeWindows?: TimeExclusionWindow[];
-  now?: Date;
-}): WeekRebalanceProposalItem[] {
-  const {
-    slots,
-    fridayAnchor,
-    fridayOverrides,
-    excludedTimeWindows = [],
-    now = new Date(),
-  } = options;
-
-  // Fixed anchor slots (classes, school, completed sessions) stay locked
-  const lockedSlots = slots.filter(
-    (s) => !s.isUnscheduled && (s.category === 'class' || s.isCompleted || s.rescheduleLocked),
-  );
-  const movableSlots = slots
-    .filter(
-      (s) =>
-        !s.isUnscheduled &&
-        s.category === 'self-study' &&
-        !s.isCompleted &&
-        !s.rescheduleLocked,
-    )
-    .sort((a, b) => (a.deadlineISO ?? '9999').localeCompare(b.deadlineISO ?? '9999'));
-
-  if (movableSlots.length === 0) return [];
-
-  const simulatedSlots: TimetableSlot[] = [...lockedSlots];
-  const proposals: WeekRebalanceProposalItem[] = [];
-
-  for (const s of movableSlots) {
-    const dur = Math.max(15, getEffectiveDurationMinutes(s) || 60);
-    const cands = suggestSlotsForTask({
-      slots: simulatedSlots,
-      subject: s.subject,
-      durationMins: dur,
-      timePreference: 'any',
-      autoBlockDefault: s.autoBlock,
-      fridayAnchor,
-      fridayOverrides,
-      deadlineISO: s.deadlineISO,
-      importance: s.importance ?? 'medium',
-      now,
-      allowOvernight: s.allowOvernight,
-      excludedTimeWindows,
-    });
-    const best = cands[0];
-    if (!best) {
-      simulatedSlots.push(s);
-      continue;
-    }
-
-    const updatedSlot: TimetableSlot = {
-      ...s,
-      day: best.day,
-      specificDateISO: s.specificDateISO ? best.dateISO : undefined,
-      startTime: best.startTime,
-      endTime: best.endTime,
-    };
-    simulatedSlots.push(updatedSlot);
-
-    if (
-      best.day !== s.day ||
-      best.startTime !== s.startTime ||
-      (s.specificDateISO && best.dateISO !== s.specificDateISO)
-    ) {
-      proposals.push({
-        slotId: s.id,
-        title: s.title,
-        subject: s.subject,
-        oldDay: s.day,
-        oldTimeLabel: `${formatTime12h(s.startTime)}–${formatTime12h(s.endTime)}`,
-        newDay: best.day,
-        newDateISO: s.specificDateISO ? best.dateISO : undefined,
-        newStartTime: best.startTime,
-        newEndTime: best.endTime,
-        durationMins: dur,
-      });
-    }
-  }
-
-  return proposals;
-}
-
-

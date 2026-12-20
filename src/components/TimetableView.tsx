@@ -165,7 +165,6 @@ interface TimetableViewProps {
   onConvertSlotToSeries?: (slot: TimetableSlot) => void;
   onOpenMissedPage?: () => void;
   onOpenAutoPlanDay?: () => void;
-  onRebalanceWeek?: () => void;
   onStartFocusSession?: (slot: TimetableSlot) => void;
   onRequestCutSlot?: (slot: TimetableSlot, originDateISO: string) => void;
 }
@@ -263,7 +262,6 @@ export const TimetableView = memo(function TimetableView({
   onConvertSlotToSeries,
   onOpenMissedPage,
   onOpenAutoPlanDay,
-  onRebalanceWeek,
   onStartFocusSession,
   onRequestCutSlot,
 }: TimetableViewProps) {
@@ -1645,20 +1643,6 @@ export const TimetableView = memo(function TimetableView({
             size="md"
             className="min-w-[144px]"
           />
-
-          {onRebalanceWeek && (
-            <button
-              type="button"
-              onClick={() => {
-                haptics.tap();
-                onRebalanceWeek();
-              }}
-              className="ios-glass-control tactile-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-blue-700 whitespace-nowrap shrink-0 dark:text-cyan-200"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Rebalance</span>
-            </button>
-          )}
 
           {onOpenAutoPlanDay && (
             <button
@@ -4711,7 +4695,6 @@ export const TimetableView = memo(function TimetableView({
           <Search className="h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-300" />
           <input
             type="text"
-            autoFocus
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by session name, subject, day or series..."

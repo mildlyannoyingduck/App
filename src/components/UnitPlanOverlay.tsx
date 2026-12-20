@@ -115,6 +115,7 @@ import {
   UnifiedStatusKind,
   getSessionIconGlyph,
 } from './SeriesSessionPrimitives';
+import { SeriesCalendarCard } from './SeriesCalendarCard';
 
 export type LinkedSlotStatus = 'completed' | 'partial' | 'overdue' | 'upcoming' | 'queued';
 
@@ -156,7 +157,12 @@ interface UnitPlanOverlayProps {
   onUnscheduleSlot?: (slotId: string) => void;
   onLinkSlotToSeries?: (slotId: string, seriesId: string | null) => void;
   onSuggestSlot: (task: StudyTask, seriesOrder?: number, targetSession?: TimetableSlot) => void;
-  onManualSlot?: (task: StudyTask, seriesOrder?: number, targetSession?: TimetableSlot) => void;
+  onManualSlot?: (
+    task: StudyTask,
+    seriesOrder?: number,
+    targetSession?: TimetableSlot,
+    prefillDateISO?: string,
+  ) => void;
   onSuggestAllOpenDays?: (task: StudyTask, openSessionOrders: number[]) => void;
   onToggleLinkedSlotComplete: (slot: TimetableSlot) => void;
   onOpenPartialModal: (slot: TimetableSlot, currentLoggedMins: number) => void;
@@ -310,6 +316,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
   const [sessionCheckDrafts, setSessionCheckDrafts] = useState<Record<string, string>>({});
   const [generalDraft, setGeneralDraft] = useState('');
   const [lowerTab, setLowerTab] = useState<'notes' | 'settings'>('notes');
+  const [sessionsViewMode, setSessionsViewMode] = useState<'list' | 'calendar'>('list');
   const [flashSubId, setFlashSubId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
@@ -1861,23 +1868,77 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 </p>
               </div>
 
-              {task.status === 'active' &&
-                onSuggestAllOpenDays &&
-                computed.unscheduledSessionOrders.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.tap();
-                      onSuggestAllOpenDays(task, computed.unscheduledSessionOrders);
-                    }}
-                    className="ios-glass-control tactile-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-blue-700 dark:text-cyan-300 whitespace-nowrap"
-                  >
-                    <Sparkles className="h-3.5 w-3.5" />
-                    <span>Auto-Fit {computed.unscheduledSessionOrders.length} Queued</span>
-                  </button>
-                )}
+              <div className="flex flex-wrap items-center gap-2">
+                <LiquidSegmentedControl
+                  options={[
+                    { id: 'list', label: 'List' },
+                    { id: 'calendar', label: 'Calendar' },
+                  ]}
+                  value={sessionsViewMode}
+                  onChange={(val) => setSessionsViewMode(val)}
+                  size="sm"
+                  className="min-w-[144px]"
+                  activeClassName="bg-blue-600 shadow-sm dark:bg-blue-500"
+                />
+
+                {task.status === 'active' &&
+                  onSuggestAllOpenDays &&
+                  computed.unscheduledSessionOrders.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        onSuggestAllOpenDays(task, computed.unscheduledSessionOrders);
+                      }}
+                      className="ios-glass-control tactile-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-blue-700 dark:text-cyan-300 whitespace-nowrap"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Auto-Fit {computed.unscheduledSessionOrders.length} Queued</span>
+                    </button>
+                  )}
+              </div>
             </div>
 
+            {sessionsViewMode === 'calendar' ? (
+              <SeriesCalendarCard
+                task={task}
+                sessions={computed.sessions.map((sObj) => ({
+                  slot: sObj.slot,
+                  orderNum: sObj.orderNum,
+                  dateISO: sObj.entry?.dateISO ?? sObj.slot.specificDateISO,
+                  durationMins: sObj.durationMins,
+                  loggedMins: sObj.entry?.loggedMins ?? 0,
+                  isQueued: sObj.isQueued,
+                  isDone: sObj.isDone,
+                  status: sObj.isDone
+                    ? 'completed'
+                    : sObj.entry?.status === 'partial'
+                      ? 'partial'
+                      : sObj.entry?.status === 'overdue'
+                        ? 'overdue'
+                        : sObj.isQueued
+                          ? 'queued'
+                          : 'upcoming',
+                }))}
+                todayISO={todayISO}
+                accentHex={seriesAccentHex}
+                onSelectSessionInList={(slotId) => {
+                  setSessionsViewMode('list');
+                  setSelectedSessionId(slotId);
+                  scheduleTimeout(() => {
+                    cardRefs.current[slotId]?.scrollIntoView({
+                      behavior: 'smooth',
+                      block: 'center',
+                    });
+                  }, 120);
+                }}
+                onStartFocusSession={onStartFocusSession}
+                onOpenPartialModal={onOpenPartialModal}
+                onUnscheduleSlot={onUnscheduleSlot}
+                onSuggestSlot={onSuggestSlot}
+                onManualSlot={onManualSlot}
+              />
+            ) : (
             <div className="space-y-2.5">
               {computed.sessions.map((sObj, idx) => {
                 const {
@@ -2922,6 +2983,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 );
               })}
             </div>
+            )}
 
             {/* Mixed-Mode Chemistry Quick-Add Strip (#Solution for adding Revision/Study/Questions inside any Series) */}
             {onAddSlot && (
@@ -3994,7 +4056,9 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
             onClick={handleAttemptCompleteSeries}
             className={`tactile-press inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-bold shadow-lg whitespace-nowrap ${
               task.status === 'active'
-                ? 'bg-emerald-600 text-white shadow-emerald-600/25 dark:bg-emerald-500'
+                ? targetScheduleSession
+                  ? 'bg-emerald-600 text-white shadow-emerald-600/25 dark:bg-emerald-500'
+                  : 'flex-1 bg-emerald-600 text-white shadow-emerald-600/25 dark:bg-emerald-500'
                 : 'ios-glass-control flex-1 text-[#07142B] dark:text-white'
             }`}
           >

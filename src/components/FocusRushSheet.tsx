@@ -21,6 +21,7 @@ import {
   isFocusRushActive,
 } from '../utils/progressionEngine';
 import { soundscapeEngine } from '../utils/soundscapes';
+import pkg from '../../package.json';
 import { CrystalSheet } from './FluidControls';
 
 interface FocusRushSheetProps {
@@ -275,6 +276,10 @@ export const FocusRushSheet = memo(function FocusRushSheet({
           {missingPermissionsCount > 0 ? `${missingPermissionsCount} Needed` : 'Ready'}
         </span>
       </button>
+
+      <p className="mt-3 text-center text-[10.5px] font-medium tracking-wide text-[#0B234A]/45 tabular-nums dark:text-sky-200/40">
+        This Week · v{pkg.version}
+      </p>
     </CrystalSheet>
   );
 });

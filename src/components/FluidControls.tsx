@@ -346,15 +346,12 @@ export function CrystalSheet({
     const t = window.setTimeout(() => {
       setRendered(false);
       setClosing(false);
-    }, 200);
+    }, 220);
     return () => window.clearTimeout(t);
   }, [open, rendered]);
 
-  // Synchronously promote on the same render frame when opening to avoid a delayed blank frame
-  if (open && !rendered) {
-    setRendered(true);
-    setClosing(false);
-  }
+  const isVisible = rendered || open;
+  const isClosing = !open && closing;
 
   useBodyScrollLock(open);
 
@@ -370,7 +367,7 @@ export function CrystalSheet({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
-  if (!rendered || typeof document === 'undefined') return null;
+  if (!isVisible || typeof document === 'undefined') return null;
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     if (e.touches.length !== 1) return;
@@ -419,9 +416,9 @@ export function CrystalSheet({
       {/* Sibling scrim layer so modal panel never lives inside an opacity < 1 stacking context */}
       <div
         aria-hidden="true"
-        className={`${closing ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in'} fixed inset-0 touch-none ${scrimClassName}`}
+        className={`${isClosing ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in'} fixed inset-0 touch-none ${scrimClassName}`}
         onClick={() => {
-          if (!closing) {
+          if (!isClosing) {
             haptics.tick();
             onCloseRef.current();
           }
@@ -429,7 +426,7 @@ export function CrystalSheet({
       />
       <div
         ref={panelRef}
-        className={`${closing ? 'animate-sheet-out' : 'animate-sheet-in'} ios-glass-modal ios-glass-prism-rim relative z-10 flex max-h-[86dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[32px] text-[#07142B] dark:text-white sm:max-h-[88dvh] sm:rounded-[34px]`}
+        className={`${isClosing ? 'animate-sheet-out' : 'animate-sheet-in'} ios-glass-modal ios-glass-prism-rim relative z-10 flex max-h-[86dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[32px] text-[#07142B] [isolation:isolate] dark:text-white sm:max-h-[88dvh] sm:rounded-[34px]`}
       >
         <div
           onTouchStart={handleTouchStart}

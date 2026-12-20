@@ -66,7 +66,7 @@ import {
   applyTemplateVariables,
   buildTemplateFromSeries,
 } from '../utils/seriesTemplates';
-import { formatDuration, formatTime12h, getDurationMinutes, getEffectiveDurationMinutes } from '../utils/timeUtils';
+import { formatDuration, formatTime12h, getDurationMinutes, getEffectiveDurationMinutes, toMinutes } from '../utils/timeUtils';
 import {
   CrystalBoltIcon,
   CrystalFlameIcon,
@@ -124,7 +124,6 @@ interface PlannerViewProps {
   onDeleteUserTemplate?: (templateId: string) => void;
   onPushUndo?: (label: string) => void;
   onStartFocusSession?: (slot: TimetableSlot) => void;
-  onRebalanceWeek?: () => void;
   onCreateWrapUpRescueSeries?: (task: StudyTask, unfinishedChecklist: StudyChecklistItem[]) => void;
 }
 
@@ -367,7 +366,6 @@ export const PlannerView = memo(function PlannerView({
   onDeleteUserTemplate,
   onPushUndo,
   onStartFocusSession,
-  onRebalanceWeek,
   onCreateWrapUpRescueSeries,
 }: PlannerViewProps) {
   const todayISO = getTodayISO();
@@ -664,6 +662,7 @@ export const PlannerView = memo(function PlannerView({
     defaultSessionCount = 1,
     targetSession?: TimetableSlot,
     overrideSessions?: TimetableSlot[],
+    prefillDateISO?: string,
   ) => {
     haptics.tap();
     const linkedList =
@@ -700,6 +699,48 @@ export const PlannerView = memo(function PlannerView({
         ? resolvedSession.plannedDurationMins ?? getEffectiveDurationMinutes(resolvedSession)
         : task.defaultSessionMins);
 
+    // Compute chronological date bounds from neighboring scheduled sessions in this series
+    // so S1 is always placed before S2, S2 before S3, etc.
+    const getScheduledDate = (s: TimetableSlot): string | undefined => {
+      if (s.isUnscheduled) return undefined;
+      return s.specificDateISO ?? dayToDateMap[s.day];
+    };
+    const siblingDateBoundsByOrder: Record<number, { minDateISO?: string; maxDateISO?: string }> = {};
+    const computeBoundsForOrder = (ord: number) => {
+      let minDateISO: string | undefined;
+      let minStartTimeOnMinDate: string | undefined;
+      let maxDateISO: string | undefined;
+      for (const s of linkedList) {
+        if (resolvedSession && s.id === resolvedSession.id) continue;
+        const sOrd = s.seriesOrder ?? s.seriesDayIndex ?? 0;
+        if (!sOrd || sOrd === ord) continue;
+        const sDate = getScheduledDate(s);
+        if (!sDate) continue;
+        if (sOrd < ord) {
+          if (!minDateISO || sDate > minDateISO) {
+            minDateISO = sDate;
+            minStartTimeOnMinDate = s.endTime;
+          } else if (sDate === minDateISO && (!minStartTimeOnMinDate || toMinutes(s.endTime) > toMinutes(minStartTimeOnMinDate))) {
+            minStartTimeOnMinDate = s.endTime;
+          }
+        } else if (sOrd > ord) {
+          if (!maxDateISO || sDate < maxDateISO) {
+            maxDateISO = sDate;
+          }
+        }
+      }
+      return { minDateISO, minStartTimeOnMinDate, maxDateISO };
+    };
+    if (batchDayIndices && batchDayIndices.length > 0) {
+      batchDayIndices.forEach((ord) => {
+        const b = computeBoundsForOrder(ord);
+        if (b.minDateISO || b.maxDateISO) {
+          siblingDateBoundsByOrder[ord] = { minDateISO: b.minDateISO, maxDateISO: b.maxDateISO };
+        }
+      });
+    }
+    const singleBounds = seriesDayIndex ? computeBoundsForOrder(seriesDayIndex) : undefined;
+
     onRequestSlotPicker(
       {
         title: sessionLabel,
@@ -728,6 +769,12 @@ export const PlannerView = memo(function PlannerView({
         sessionNamesByDay: Object.keys(sessionNamesByDay).length > 0 ? sessionNamesByDay : undefined,
         allowSessionCount,
         defaultSessionCount,
+        prefillDateISO,
+        minDateISO: singleBounds?.minDateISO,
+        minStartTimeOnMinDate: singleBounds?.minStartTimeOnMinDate,
+        maxDateISO: singleBounds?.maxDateISO,
+        siblingDateBoundsByOrder:
+          Object.keys(siblingDateBoundsByOrder).length > 0 ? siblingDateBoundsByOrder : undefined,
       },
       (sug) => onApproveSuggestedSlot(task, sug),
       onApproveSuggestedSlotsBatch
@@ -1116,21 +1163,6 @@ export const PlannerView = memo(function PlannerView({
           />
 
           <div className="flex flex-wrap items-center gap-2">
-            {onRebalanceWeek && (
-              <button
-                type="button"
-                onClick={() => {
-                  haptics.tap();
-                  onRebalanceWeek();
-                }}
-                title="Smoothly rebalance open study sessions across free week gaps"
-                className="ios-glass-control tactile-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0"
-              >
-                <Layers className="h-3.5 w-3.5" />
-                <span>Rebalance Week</span>
-              </button>
-            )}
-
             <button
               type="button"
               onClick={() => {
@@ -2998,7 +3030,7 @@ export const PlannerView = memo(function PlannerView({
             targetSession,
           )
         }
-        onManualSlot={(targetTask, order, targetSession) =>
+        onManualSlot={(targetTask, order, targetSession, prefillDateISO) =>
           openSuggesterForTask(
             targetTask,
             targetSession?.plannedDurationMins,
@@ -3008,6 +3040,8 @@ export const PlannerView = memo(function PlannerView({
             false,
             1,
             targetSession,
+            undefined,
+            prefillDateISO,
           )
         }
         onSuggestAllOpenDays={(targetTask, openIndices) =>
