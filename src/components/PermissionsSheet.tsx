@@ -17,6 +17,7 @@ import {
 import { NativePermissionStatus } from '../types';
 import { haptics } from '../utils/haptics';
 import { CrystalSheet } from './FluidControls';
+import pkg from '../../package.json';
 
 interface PermissionsSheetProps {
   open: boolean;
@@ -350,6 +351,10 @@ export function PermissionsSheet({
           </button>
         )}
       </div>
+
+      <p className="mt-3.5 text-center text-[10.5px] font-medium tabular-nums text-[#0B234A]/45 dark:text-sky-200/40">
+        This Week · v{pkg.version}
+      </p>
     </CrystalSheet>
   );
 }

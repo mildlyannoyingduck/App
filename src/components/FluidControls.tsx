@@ -1,6 +1,7 @@
 import { memo, ReactNode, TouchEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { haptics } from '../utils/haptics';
+import { acquireOverlayActive, isAndroidWebViewRuntime } from '../utils/transparency';
 
 interface RollingNumberProps {
   value: number;
@@ -282,17 +283,28 @@ let savedBodyOverflow = '';
 export function useBodyScrollLock(locked: boolean) {
   useEffect(() => {
     if (!locked || typeof document === 'undefined') return;
-    if (openSheetLockCount === 0) {
-      const cur = document.body.style.overflow;
-      savedBodyOverflow = cur === 'hidden' ? '' : cur;
-      document.body.style.overflow = 'hidden';
+    const releaseOverlay = acquireOverlayActive();
+    const isWv = isAndroidWebViewRuntime();
+
+    // On Android WebView, toggling body overflow triggers a full-page compositor
+    // relayout blink right as sheets animate in. Fixed touch-none scrims +
+    // overscroll-contain sheets already prevent background scroll cleanly there.
+    if (!isWv) {
+      if (openSheetLockCount === 0) {
+        const cur = document.body.style.overflow;
+        savedBodyOverflow = cur === 'hidden' ? '' : cur;
+        document.body.style.overflow = 'hidden';
+      }
+      openSheetLockCount += 1;
     }
-    openSheetLockCount += 1;
 
     return () => {
-      openSheetLockCount = Math.max(0, openSheetLockCount - 1);
-      if (openSheetLockCount === 0) {
-        document.body.style.overflow = savedBodyOverflow;
+      releaseOverlay();
+      if (!isWv) {
+        openSheetLockCount = Math.max(0, openSheetLockCount - 1);
+        if (openSheetLockCount === 0) {
+          document.body.style.overflow = savedBodyOverflow;
+        }
       }
     };
   }, [locked]);
@@ -334,9 +346,15 @@ export function CrystalSheet({
     const t = window.setTimeout(() => {
       setRendered(false);
       setClosing(false);
-    }, 220);
+    }, 200);
     return () => window.clearTimeout(t);
   }, [open, rendered]);
+
+  // Synchronously promote on the same render frame when opening to avoid a delayed blank frame
+  if (open && !rendered) {
+    setRendered(true);
+    setClosing(false);
+  }
 
   useBodyScrollLock(open);
 
@@ -396,17 +414,22 @@ export function CrystalSheet({
     <div
       role="dialog"
       aria-modal="true"
-      className={`${closing ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in'} fixed inset-0 ${zIndexClass} flex items-end justify-center overscroll-contain sm:items-center sm:p-4 ${scrimClassName}`}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !closing) {
-          haptics.tick();
-          onCloseRef.current();
-        }
-      }}
+      className={`fixed inset-0 ${zIndexClass} flex items-end justify-center overscroll-contain sm:items-center sm:p-4`}
     >
+      {/* Sibling scrim layer so modal panel never lives inside an opacity < 1 stacking context */}
+      <div
+        aria-hidden="true"
+        className={`${closing ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in'} fixed inset-0 touch-none ${scrimClassName}`}
+        onClick={() => {
+          if (!closing) {
+            haptics.tick();
+            onCloseRef.current();
+          }
+        }}
+      />
       <div
         ref={panelRef}
-        className={`${closing ? 'animate-sheet-out' : 'animate-sheet-in'} ios-glass-modal ios-glass-prism-rim flex max-h-[86dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[32px] text-[#07142B] dark:text-white sm:max-h-[88dvh] sm:rounded-[34px]`}
+        className={`${closing ? 'animate-sheet-out' : 'animate-sheet-in'} ios-glass-modal ios-glass-prism-rim relative z-10 flex max-h-[86dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[32px] text-[#07142B] dark:text-white sm:max-h-[88dvh] sm:rounded-[34px]`}
       >
         <div
           onTouchStart={handleTouchStart}
