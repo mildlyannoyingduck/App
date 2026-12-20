@@ -43,6 +43,10 @@ import { DEFAULT_KIND_ICONS } from '../data/previewData';
 import { CUSTOM_KIND_PRESETS, CustomGlyphIcon } from './CrystalIcons';
 import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { LeagueCrest } from './LeagueCrest';
+import {
+  CHECKED_TREATMENT_OPTIONS,
+  CHECKLIST_STYLE_OPTIONS,
+} from './SeriesSessionPrimitives';
 import { VaultObjectArt } from './VaultObjectArt';
 
 interface AppearanceSheetProps {
@@ -843,32 +847,26 @@ export const AppearanceSheet = memo(function AppearanceSheet({
                 Default Checklist Glyph &amp; Done Treatment
               </p>
               <div className="grid grid-cols-4 gap-1">
-                {(['circle', 'square', 'star', 'habit-ring'] as const).map((cs) => (
+                {CHECKLIST_STYLE_OPTIONS.map((cs) => (
                   <button
-                    key={cs}
+                    key={cs.id}
                     type="button"
                     onClick={() => {
                       haptics.tick();
-                      onChangeStudio({ ...studio, defaultChecklistStyle: cs });
+                      onChangeStudio({ ...studio, defaultChecklistStyle: cs.id });
                     }}
                     className={`min-h-[30px] rounded-full text-[10.5px] font-semibold ${
-                      (studio.defaultChecklistStyle ?? 'circle') === cs
+                      (studio.defaultChecklistStyle ?? 'circle') === cs.id
                         ? 'bg-blue-600 text-white dark:bg-cyan-400 dark:text-[#04143B]'
                         : 'ios-glass-tile'
                     }`}
                   >
-                    {cs === 'habit-ring' ? 'Ring' : cs}
+                    {cs.label}
                   </button>
                 ))}
               </div>
               <div className="grid grid-cols-3 gap-1">
-                {(
-                  [
-                    { id: 'strike', label: 'Strikethrough' },
-                    { id: 'dim', label: 'Dim' },
-                    { id: 'move-done', label: 'Move to Done' },
-                  ] as const
-                ).map((tr) => (
+                {CHECKED_TREATMENT_OPTIONS.map((tr) => (
                   <button
                     key={tr.id}
                     type="button"
@@ -882,7 +880,7 @@ export const AppearanceSheet = memo(function AppearanceSheet({
                         : 'ios-glass-tile'
                     }`}
                   >
-                    {tr.label}
+                    {tr.shortLabel}
                   </button>
                 ))}
               </div>

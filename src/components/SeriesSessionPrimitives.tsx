@@ -22,6 +22,7 @@ import {
 } from '../data/previewData';
 import {
   AppearanceStudioConfig,
+  CheckedItemTreatment,
   SeriesChecklistStyle,
   SeriesRarity,
   SeriesRingStyle,
@@ -454,6 +455,33 @@ export const SeriesRing = memo(function SeriesRing({
  * 4. CUSTOM CHECKLIST GLYPH
  * ===================================================================== */
 
+export const CHECKLIST_STYLE_OPTIONS: ReadonlyArray<{
+  id: SeriesChecklistStyle;
+  label: string;
+}> = [
+  { id: 'circle', label: 'Circle' },
+  { id: 'square', label: 'Square' },
+  { id: 'star', label: 'Star' },
+  { id: 'habit-ring', label: 'Ring' },
+  { id: 'diamond', label: 'Diamond' },
+  { id: 'hexagon', label: 'Hex' },
+  { id: 'capsule', label: 'Toggle' },
+  { id: 'glow-dot', label: 'Glow' },
+];
+
+export const CHECKED_TREATMENT_OPTIONS: ReadonlyArray<{
+  id: CheckedItemTreatment;
+  label: string;
+  shortLabel: string;
+}> = [
+  { id: 'strike', label: 'Strikethrough', shortLabel: 'Strike' },
+  { id: 'dim', label: 'Soft Dim', shortLabel: 'Dim' },
+  { id: 'strike-dim', label: 'Strike + Dim', shortLabel: 'Fade Strike' },
+  { id: 'tint', label: 'Accent Glow', shortLabel: 'Glow Row' },
+  { id: 'move-done', label: 'Move to Bottom', shortLabel: 'Move Down' },
+  { id: 'collapse-done', label: 'Collapse Done', shortLabel: 'Collapse' },
+];
+
 export function SeriesCheckButton({
   done,
   styleType = 'circle',
@@ -469,6 +497,130 @@ export function SeriesCheckButton({
   onClick: () => void;
   ariaLabel?: string;
 }) {
+  const iconSizeClass = size === 'sm' ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5';
+
+  if (styleType === 'capsule') {
+    const trackClass = size === 'sm' ? 'h-4 w-7 p-0.5' : 'h-5 w-9 p-0.5';
+    const knobClass = size === 'sm' ? 'h-3 w-3' : 'h-4 w-4';
+    const shiftClass = done ? (size === 'sm' ? 'translate-x-3' : 'translate-x-4') : 'translate-x-0';
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel}
+        className={`relative inline-flex ${trackClass} shrink-0 items-center rounded-full border transition-all duration-200 active:scale-95`}
+        style={
+          done
+            ? {
+                backgroundColor: accentHex,
+                borderColor: accentHex,
+                boxShadow: `0 0 10px ${accentHex}66`,
+              }
+            : {
+                backgroundColor: 'rgba(148,163,184,0.2)',
+                borderColor: 'rgba(100,116,139,0.45)',
+              }
+        }
+      >
+        <span
+          className={`inline-flex ${knobClass} items-center justify-center rounded-full bg-white shadow-sm transition-transform duration-200 ${shiftClass}`}
+        >
+          {done && <Check className="h-2.5 w-2.5 stroke-[3.5]" style={{ color: accentHex }} />}
+        </span>
+      </button>
+    );
+  }
+
+  if (styleType === 'glow-dot') {
+    const outerClass = size === 'sm' ? 'h-4.5 w-4.5' : 'h-6 w-6';
+    const dotClass = size === 'sm' ? 'h-2 w-2' : 'h-2.5 w-2.5';
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel}
+        className={`inline-flex ${outerClass} shrink-0 items-center justify-center rounded-full border transition-all duration-200 active:scale-90`}
+        style={
+          done
+            ? {
+                borderColor: accentHex,
+                backgroundColor: `${accentHex}24`,
+                boxShadow: `0 0 12px ${accentHex}70`,
+              }
+            : {
+                borderColor: 'rgba(100,116,139,0.45)',
+                backgroundColor: 'transparent',
+              }
+        }
+      >
+        <span
+          className={`${dotClass} rounded-full transition-all duration-200`}
+          style={{
+            backgroundColor: done ? accentHex : 'rgba(100,116,139,0.4)',
+            transform: done ? 'scale(1.15)' : 'scale(0.85)',
+            boxShadow: done ? `0 0 6px ${accentHex}` : 'none',
+          }}
+        />
+      </button>
+    );
+  }
+
+  if (styleType === 'hexagon') {
+    const boxSizeClass = size === 'sm' ? 'h-5 w-5' : 'h-6.5 w-6.5';
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel}
+        className={`relative inline-flex ${boxSizeClass} shrink-0 items-center justify-center transition-transform duration-150 active:scale-90`}
+        style={{
+          filter: done ? `drop-shadow(0 2px 6px ${accentHex}55)` : undefined,
+        }}
+      >
+        <svg viewBox="0 0 24 24" className="h-full w-full" aria-hidden="true">
+          <polygon
+            points="12,1.5 21.5,6.8 21.5,17.2 12,22.5 2.5,17.2 2.5,6.8"
+            fill={done ? accentHex : 'transparent'}
+            stroke={done ? accentHex : 'rgba(100,116,139,0.55)'}
+            strokeWidth="1.8"
+            strokeLinejoin="round"
+          />
+        </svg>
+        {done && (
+          <Check className={`${iconSizeClass} absolute stroke-[3] text-white`} />
+        )}
+      </button>
+    );
+  }
+
+  if (styleType === 'diamond') {
+    const boxSizeClass = size === 'sm' ? 'h-4 w-4 mx-0.5' : 'h-5 w-5 mx-0.5';
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={ariaLabel}
+        className={`inline-flex ${boxSizeClass} shrink-0 rotate-45 items-center justify-center rounded-[5px] border transition-all duration-150 active:scale-90`}
+        style={
+          done
+            ? {
+                backgroundColor: accentHex,
+                borderColor: accentHex,
+                color: '#fff',
+                boxShadow: `0 0 10px ${accentHex}55`,
+              }
+            : {
+                borderColor: 'rgba(100,116,139,0.55)',
+                borderWidth: 1.5,
+                backgroundColor: 'transparent',
+              }
+        }
+      >
+        {done && <Check className={`${iconSizeClass} -rotate-45 stroke-[3]`} />}
+      </button>
+    );
+  }
+
   const shapeClass =
     styleType === 'square'
       ? 'rounded-[6px]'
@@ -476,17 +628,21 @@ export function SeriesCheckButton({
         ? 'rounded-[9px]'
         : 'rounded-full';
   const boxSizeClass = size === 'sm' ? 'h-4.5 w-4.5' : 'h-6 w-6';
-  const iconSizeClass = size === 'sm' ? 'h-2.5 w-2.5' : 'h-3.5 w-3.5';
 
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`inline-flex ${boxSizeClass} shrink-0 items-center justify-center border transition-transform duration-150 active:scale-90 ${shapeClass}`}
+      className={`inline-flex ${boxSizeClass} shrink-0 items-center justify-center border transition-all duration-150 active:scale-90 ${shapeClass}`}
       style={
         done
-          ? { backgroundColor: accentHex, borderColor: accentHex, color: '#fff' }
+          ? {
+              backgroundColor: accentHex,
+              borderColor: accentHex,
+              color: '#fff',
+              boxShadow: styleType === 'habit-ring' ? `0 0 10px ${accentHex}55` : undefined,
+            }
           : {
               borderColor:
                 styleType === 'habit-ring' ? accentHex : 'rgba(100,116,139,0.55)',

@@ -73,8 +73,22 @@ export type RegularSlotKind = 'general' | 'unit-covering' | 'homework' | 'missed
 export type SessionKind = 'live' | 'recording' | 'discussion' | 'study' | 'revision' | 'questions';
 
 export type SeriesRingStyle = 'donut' | 'segmented' | 'bar' | 'ticks';
-export type SeriesChecklistStyle = 'circle' | 'square' | 'star' | 'habit-ring';
-export type CheckedItemTreatment = 'strike' | 'dim' | 'move-done';
+export type SeriesChecklistStyle =
+  | 'circle'
+  | 'square'
+  | 'star'
+  | 'habit-ring'
+  | 'diamond'
+  | 'hexagon'
+  | 'capsule'
+  | 'glow-dot';
+export type CheckedItemTreatment =
+  | 'strike'
+  | 'dim'
+  | 'strike-dim'
+  | 'tint'
+  | 'move-done'
+  | 'collapse-done';
 export type SessionDensityMode = 'compact' | 'comfortable' | 'detailed';
 export type SeriesRecurrencePattern = 'none' | 'weekly' | 'biweekly' | 'week-a' | 'week-b';
 export type SeriesRarity = 'Common' | 'Uncommon' | 'Rare' | 'Epic' | 'Legendary';

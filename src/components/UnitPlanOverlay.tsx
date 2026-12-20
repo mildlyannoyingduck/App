@@ -106,6 +106,8 @@ import {
   useBodyScrollLock,
 } from './FluidControls';
 import {
+  CHECKED_TREATMENT_OPTIONS,
+  CHECKLIST_STYLE_OPTIONS,
   SeriesCheckButton,
   SeriesRing,
   SeriesShareCardModal,
@@ -169,7 +171,43 @@ interface UnitPlanOverlayProps {
 
 const SESSION_DURATION_QUICK = [30, 45, 60, 90, 120, 180, 240, 300];
 const SPEED_OPTIONS: Array<1 | 1.25 | 1.5 | 2> = [1, 1.25, 1.5, 2];
-const SERIES_COLOR_SWATCHES = ['#10B981', '#0EA5E9', '#F59E0B', '#8B5CF6', '#EC4899', '#14B8A6'];
+const SERIES_COLOR_SWATCHES = [
+  '#10B981',
+  '#0EA5E9',
+  '#3B82F6',
+  '#8B5CF6',
+  '#EC4899',
+  '#F43F5E',
+  '#F59E0B',
+  '#14B8A6',
+];
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return `rgba(14,165,233,${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return `rgba(14,165,233,${alpha})`;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function getCheckedLabelClass(treatment: CheckedItemTreatment, done: boolean): string {
+  if (!done) return 'font-bold';
+  switch (treatment) {
+    case 'dim':
+      return 'opacity-45';
+    case 'strike-dim':
+      return 'line-through opacity-35';
+    case 'tint':
+      return 'font-semibold';
+    case 'collapse-done':
+    case 'move-done':
+    case 'strike':
+    default:
+      return 'line-through opacity-55';
+  }
+}
 
 const SUBJECT_STAGE_THEME: Record<
   SubjectId,
@@ -316,6 +354,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     | { kind: 'subtask'; sourceSlotId: string; parentId: string; subId: string; label: string }
     | null
   >(null);
+  const [expandedDoneSlots, setExpandedDoneSlots] = useState<Record<string, boolean>>({});
+  const [previewCheckDone, setPreviewCheckDone] = useState(true);
 
   const isOpen = Boolean(task && stats);
   const onCloseRef = useRef(onClose);
@@ -495,7 +535,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     const totalUsdAvailable = remainingSlotsUsd + wrapUsd + checklistUsdLeft + unitUsdLeft;
 
     const upNextSession = sessions.find((s) => !s.isDone) ?? sessions[0] ?? null;
-    const firstQueuedSession = sessions.find((s) => s.isQueued && !s.isDone) ?? upNextSession;
+    const firstQueuedSession = sessions.find((s) => s.isQueued && !s.isDone) ?? null;
 
     let momentumHook = stageTheme.quote;
     if (task.status === 'completed') {
@@ -576,9 +616,17 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
       : null;
 
   const targetScheduleSession =
-    selectedSession && selectedSession.isQueued
+    selectedSession && selectedSession.isQueued && !selectedSession.isDone
       ? selectedSession
-      : computed.firstQueuedSession ?? selectedSession ?? computed.upNextSession ?? computed.sessions[0] ?? null;
+      : computed.firstQueuedSession;
+
+  const customColor = task.colorTheme || null;
+  const customCtaStyle = customColor
+    ? {
+        backgroundImage: `linear-gradient(135deg, ${customColor}, ${hexToRgba(customColor, 0.82)})`,
+        boxShadow: `0 8px 22px ${hexToRgba(customColor, 0.36)}, inset 0 1.5px 0 rgba(255,255,255,0.45)`,
+      }
+    : undefined;
 
   const activeRingStyle: SeriesRingStyle =
     task.ringStyle ?? studio?.defaultRingStyle ?? 'donut';
@@ -1224,12 +1272,20 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
       {/* Ambient Subject Prism Atmosphere (#19) */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div
-          className="animate-orb-a absolute -left-24 -top-24 h-96 w-96 rounded-full opacity-85"
-          style={{ background: computed.stageTheme.orbA }}
+          className="animate-orb-a absolute -left-24 -top-24 h-96 w-96 rounded-full opacity-90 transition-all duration-500"
+          style={{
+            background: customColor
+              ? `radial-gradient(circle, ${hexToRgba(customColor, 0.42)} 0%, ${hexToRgba(customColor, 0.16)} 52%, transparent 76%)`
+              : computed.stageTheme.orbA,
+          }}
         />
         <div
-          className="animate-orb-b absolute -bottom-24 -right-24 h-[26rem] w-[26rem] rounded-full opacity-85"
-          style={{ background: computed.stageTheme.orbB }}
+          className="animate-orb-b absolute -bottom-24 -right-24 h-[26rem] w-[26rem] rounded-full opacity-90 transition-all duration-500"
+          style={{
+            background: customColor
+              ? `radial-gradient(circle, ${hexToRgba(customColor, 0.34)} 0%, ${hexToRgba(customColor, 0.12)} 52%, transparent 76%)`
+              : computed.stageTheme.orbB,
+          }}
         />
         <div className="arctic-grid-bg absolute inset-0 opacity-50" />
       </div>
@@ -1287,7 +1343,10 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 accentHex={seriesAccentHex}
               />
               <span className="truncate text-xs font-bold">{task.title}</span>
-              <span className="tabular-nums text-[11px] font-bold text-blue-700 dark:text-cyan-300">
+              <span
+                className={`tabular-nums text-[11px] font-bold ${customColor ? '' : 'text-blue-700 dark:text-cyan-300'}`}
+                style={customColor ? { color: customColor } : undefined}
+              >
                 {computed.overallPct}%
               </span>
             </div>
@@ -1325,7 +1384,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 haptics.tap();
                 onSuggestSlot(task, targetScheduleSession.orderNum, targetScheduleSession.slot);
               }}
-              className={`tactile-press inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r px-3.5 text-xs font-bold text-white shadow-md whitespace-nowrap ${computed.stageTheme.ctaGrad}`}
+              className={`tactile-press inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r px-3.5 text-xs font-bold text-white shadow-md whitespace-nowrap ${customColor ? '' : computed.stageTheme.ctaGrad}`}
+              style={customCtaStyle}
             >
               <CalendarPlus className="h-3.5 w-3.5" />
               <span>Schedule S{targetScheduleSession.orderNum}</span>
@@ -1411,7 +1471,16 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
 
           {/* 1. HERO SERIES CARD (#1, #16, #17, #22) */}
           <section
-            className={`ios-glass-hero ios-glass-prism-rim relative overflow-hidden rounded-[32px] border p-5 sm:p-6 ${computed.stageTheme.glowBorder}`}
+            className={`ios-glass-hero ios-glass-prism-rim relative overflow-hidden rounded-[32px] border p-5 transition-all duration-300 sm:p-6 ${customColor ? '' : computed.stageTheme.glowBorder}`}
+            style={
+              customColor
+                ? {
+                    borderColor: hexToRgba(customColor, 0.52),
+                    boxShadow: `0 18px 44px -18px ${hexToRgba(customColor, 0.45)}, inset 0 1px 0 rgba(255,255,255,0.55)`,
+                    backgroundImage: `radial-gradient(circle at 12% 10%, ${hexToRgba(customColor, 0.22)} 0%, transparent 56%)`,
+                  }
+                : undefined
+            }
           >
             <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
               <div className="flex shrink-0 flex-col items-center gap-2">
@@ -1426,29 +1495,35 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                   centerSub={`S${Math.min(computed.totalSessions, computed.completedSessionsCount + (computed.completedSessionsCount < computed.totalSessions ? 1 : 0))} of ${computed.totalSessions}`}
                   statusLine={computed.momentum.paceLabel}
                   accentHex={seriesAccentHex}
-                  secondaryHex={computed.stageTheme.ringGrad[2]}
+                  secondaryHex={customColor ? hexToRgba(customColor, 0.55) : computed.stageTheme.ringGrad[2]}
                   showIdleShimmer={task.status === 'active'}
                 />
 
                 {/* Ring Variant Micro-Switcher (#30) */}
                 <div className="flex items-center gap-1 rounded-full bg-white/35 p-0.5 dark:bg-sky-950/45">
-                  {(['donut', 'segmented', 'bar', 'ticks'] as SeriesRingStyle[]).map((styleOpt) => (
-                    <button
-                      key={styleOpt}
-                      type="button"
-                      onClick={() => {
-                        haptics.tick();
-                        onUpdateTask({ ...task, ringStyle: styleOpt });
-                      }}
-                      className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold capitalize transition-colors ${
-                        activeRingStyle === styleOpt
-                          ? 'bg-blue-600 text-white dark:bg-cyan-400 dark:text-[#04143B]'
-                          : 'text-[#0B234A]/65 dark:text-sky-200/70'
-                      }`}
-                    >
-                      {styleOpt}
-                    </button>
-                  ))}
+                  {(['donut', 'segmented', 'bar', 'ticks'] as SeriesRingStyle[]).map((styleOpt) => {
+                    const isActive = activeRingStyle === styleOpt;
+                    return (
+                      <button
+                        key={styleOpt}
+                        type="button"
+                        onClick={() => {
+                          haptics.tick();
+                          onUpdateTask({ ...task, ringStyle: styleOpt });
+                        }}
+                        className={`rounded-full px-2 py-0.5 text-[9.5px] font-semibold capitalize transition-colors ${
+                          isActive
+                            ? customColor
+                              ? 'text-white shadow-sm'
+                              : 'bg-blue-600 text-white dark:bg-cyan-400 dark:text-[#04143B]'
+                            : 'text-[#0B234A]/65 dark:text-sky-200/70'
+                        }`}
+                        style={isActive && customColor ? { backgroundColor: customColor } : undefined}
+                      >
+                        {styleOpt}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1836,7 +1911,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                   revision: '#14B8A6',
                   questions: '#F59E0B',
                 };
-                const accentBarColor = slot.accentColorOverride || kindAccentMap[sessionKind];
+                const accentBarColor =
+                  slot.accentColorOverride || task.colorTheme || kindAccentMap[sessionKind];
 
                 const pillStatus: UnifiedStatusKind = isDone
                   ? 'completed'
@@ -2394,9 +2470,23 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                             </div>
                           </div>
 
-                          {items.length > 0 ? (
+                          {items.length > 0 ? (() => {
+                            const doneSlotItems = items.filter((i) => i.done);
+                            const openSlotItems = items.filter((i) => !i.done);
+                            const orderedItems =
+                              activeCheckedTreatment === 'move-done'
+                                ? [...openSlotItems, ...doneSlotItems]
+                                : activeCheckedTreatment === 'collapse-done' && !expandedDoneSlots[slot.id]
+                                  ? openSlotItems
+                                  : items;
+                            const hiddenDoneCount =
+                              activeCheckedTreatment === 'collapse-done' && !expandedDoneSlots[slot.id]
+                                ? doneSlotItems.length
+                                : 0;
+
+                            return (
                             <div className="space-y-2">
-                              {items.map((item) => {
+                              {orderedItems.map((item) => {
                                 const subtasks = item.subtasks ?? [];
                                 const subDoneCount = subtasks.filter((st) => st.done).length;
                                 const subInputKey = `${slot.id}::${item.id}`;
@@ -2406,13 +2496,22 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                   draggingChecklistItem?.kind === 'task' &&
                                   draggingChecklistItem.sourceSlotId === slot.id &&
                                   draggingChecklistItem.taskId === item.id;
+                                const isTintedDone = item.done && activeCheckedTreatment === 'tint';
 
                                 return (
                                   <div
                                     key={item.id}
-                                    className={`ios-glass-control relative overflow-hidden rounded-[20px] px-3 py-2 transition-opacity ${
+                                    className={`ios-glass-control relative overflow-hidden rounded-[20px] px-3 py-2 transition-all ${
                                       isDraggingParent ? 'opacity-45 ring-1 ring-cyan-400' : ''
                                     }`}
+                                    style={
+                                      isTintedDone
+                                        ? {
+                                            backgroundColor: hexToRgba(accentBarColor, 0.16),
+                                            borderColor: hexToRgba(accentBarColor, 0.42),
+                                          }
+                                        : undefined
+                                    }
                                   >
                                     {flashSubId === item.id && (
                                       <span
@@ -2458,13 +2557,11 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                           className="min-w-0 flex-1 text-left"
                                         >
                                           <span
-                                            className={`block truncate text-xs ${
-                                              item.done
-                                                ? activeCheckedTreatment === 'dim'
-                                                  ? 'opacity-45'
-                                                  : 'line-through opacity-55'
-                                                : 'font-bold'
-                                            }`}
+                                            className={`block truncate text-xs transition-all ${getCheckedLabelClass(
+                                              activeCheckedTreatment,
+                                              item.done,
+                                            )}`}
+                                            style={isTintedDone ? { color: accentBarColor } : undefined}
                                           >
                                             {item.text}
                                           </span>
@@ -2583,13 +2680,16 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                                   className="min-w-0 flex-1 text-left"
                                                 >
                                                   <span
-                                                    className={`block truncate text-[11.5px] ${
+                                                    className={`block truncate text-[11.5px] transition-all ${
                                                       sub.done
-                                                        ? activeCheckedTreatment === 'dim'
-                                                          ? 'opacity-45'
-                                                          : 'line-through opacity-55'
+                                                        ? getCheckedLabelClass(activeCheckedTreatment, true)
                                                         : 'font-medium'
                                                     }`}
+                                                    style={
+                                                      sub.done && activeCheckedTreatment === 'tint'
+                                                        ? { color: accentBarColor }
+                                                        : undefined
+                                                    }
                                                   >
                                                     {sub.text}
                                                   </span>
@@ -2668,8 +2768,34 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                   </div>
                                 );
                               })}
+                              {activeCheckedTreatment === 'collapse-done' && doneSlotItems.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    haptics.tick();
+                                    setExpandedDoneSlots((prev) => ({
+                                      ...prev,
+                                      [slot.id]: !prev[slot.id],
+                                    }));
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors hover:bg-white/30"
+                                  style={{ color: accentBarColor }}
+                                >
+                                  {expandedDoneSlots[slot.id] ? (
+                                    <ChevronDown className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronRight className="h-3.5 w-3.5" />
+                                  )}
+                                  <span>
+                                    {expandedDoneSlots[slot.id]
+                                      ? `Hide ${doneSlotItems.length} completed`
+                                      : `Show ${hiddenDoneCount} completed`}
+                                  </span>
+                                </button>
+                              )}
                             </div>
-                          ) : (
+                            );
+                          })() : (
                             <p className="text-xs text-[#0B234A]/65 dark:text-sky-200/70">
                               No tasks in this session yet (e.g., 1-9 questions physics, then add Q1-Q9 sub-tasks).
                             </p>
@@ -3075,67 +3201,207 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 </div>
 
                 {/* Custom Series Theme Swatch & Checklist Style (#31, #32) */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
-                      Custom Ring &amp; Accent Color
-                    </label>
-                    <div className="mt-1.5 flex items-center gap-2">
-                      {SERIES_COLOR_SWATCHES.map((hex) => (
+                <div className="space-y-3.5">
+                  <div className="rounded-[22px] border border-white/40 bg-white/25 p-3.5 dark:border-sky-300/15 dark:bg-sky-950/25">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <label className="block text-[11.5px] font-bold text-[#07142B] dark:text-white">
+                          Series Accent Color
+                        </label>
+                        <p className="text-[10.5px] text-[#0B234A]/65 dark:text-sky-200/70">
+                          Styles card glow, progress bars, rings, buttons &amp; checkmarks
+                        </p>
+                      </div>
+                      {task.colorTheme && (
                         <button
-                          key={hex}
                           type="button"
-                          onClick={() =>
-                            onUpdateTask({
-                              ...task,
-                              colorTheme: task.colorTheme === hex ? undefined : hex,
-                            })
-                          }
-                          className={`h-7 w-7 rounded-full border-2 ${
-                            task.colorTheme === hex
-                              ? 'scale-110 border-white ring-2 ring-blue-500'
-                              : 'border-white/50'
-                          }`}
-                          style={{ backgroundColor: hex }}
+                          onClick={() => {
+                            haptics.tick();
+                            onUpdateTask({ ...task, colorTheme: undefined });
+                          }}
+                          className="ios-glass-control rounded-full px-2.5 py-1 text-[10.5px] font-semibold text-[#0B234A]/80 dark:text-sky-100"
+                        >
+                          Use Subject Color
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      {SERIES_COLOR_SWATCHES.map((hex) => {
+                        const selected = task.colorTheme?.toLowerCase() === hex.toLowerCase();
+                        return (
+                          <button
+                            key={hex}
+                            type="button"
+                            onClick={() => {
+                              haptics.tick();
+                              onUpdateTask({
+                                ...task,
+                                colorTheme: selected ? undefined : hex,
+                              });
+                            }}
+                            aria-label={`Set series color ${hex}`}
+                            className={`relative h-8 w-8 rounded-full border-2 transition-transform duration-150 active:scale-90 ${
+                              selected ? 'scale-110 border-white shadow-md' : 'border-white/55'
+                            }`}
+                            style={{
+                              backgroundColor: hex,
+                              boxShadow: selected
+                                ? `0 0 0 2px ${hex}, 0 6px 14px ${hexToRgba(hex, 0.45)}`
+                                : undefined,
+                            }}
+                          >
+                            {selected && (
+                              <Check className="mx-auto h-3.5 w-3.5 stroke-[3] text-white" />
+                            )}
+                          </button>
+                        );
+                      })}
+                      <label
+                        title="Pick any custom color"
+                        className="ios-glass-control relative flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-bold"
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full border border-white/70"
+                          style={{ backgroundColor: seriesAccentHex }}
                         />
-                      ))}
+                        <span>Custom</span>
+                        <input
+                          type="color"
+                          value={seriesAccentHex}
+                          onChange={(e) =>
+                            onUpdateTask({ ...task, colorTheme: e.target.value })
+                          }
+                          className="sr-only"
+                        />
+                      </label>
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
-                      Checklist Glyph &amp; Done Style
-                    </label>
-                    <div className="mt-1 flex gap-1.5">
-                      <select
-                        value={activeChecklistStyle}
-                        onChange={(e) =>
-                          onUpdateTask({
-                            ...task,
-                            checklistStyle: e.target.value as SeriesChecklistStyle,
-                          })
-                        }
-                        className="ios-glass-control min-h-[36px] flex-1 rounded-full px-3 text-xs font-semibold"
-                      >
-                        <option value="circle">Circle</option>
-                        <option value="square">Square</option>
-                        <option value="star">Star</option>
-                        <option value="habit-ring">Habit Ring</option>
-                      </select>
-                      <select
-                        value={activeCheckedTreatment}
-                        onChange={(e) =>
-                          onUpdateTask({
-                            ...task,
-                            checkedTreatment: e.target.value as CheckedItemTreatment,
-                          })
-                        }
-                        className="ios-glass-control min-h-[36px] flex-1 rounded-full px-3 text-xs font-semibold"
-                      >
-                        <option value="strike">Strike</option>
-                        <option value="dim">Dim</option>
-                        <option value="move-done">Move to Done</option>
-                      </select>
+                  <div className="space-y-3 rounded-[22px] border border-white/40 bg-white/25 p-3.5 dark:border-sky-300/15 dark:bg-sky-950/25">
+                    <div>
+                      <label className="block text-[11.5px] font-bold text-[#07142B] dark:text-white">
+                        Checklist Glyph Style
+                      </label>
+                      <div className="mt-2 grid grid-cols-4 gap-1.5">
+                        {CHECKLIST_STYLE_OPTIONS.map((opt) => {
+                          const active = activeChecklistStyle === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                haptics.tick();
+                                onUpdateTask({ ...task, checklistStyle: opt.id });
+                              }}
+                              className={`flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-[18px] border px-1 py-1.5 text-[10px] font-bold transition-all active:scale-95 ${
+                                active
+                                  ? 'bg-white/65 shadow-sm dark:bg-sky-950/65'
+                                  : 'border-white/35 bg-white/20 text-[#0B234A]/75 dark:border-sky-300/15 dark:bg-sky-950/20 dark:text-sky-200/75'
+                              }`}
+                              style={
+                                active
+                                  ? {
+                                      borderColor: hexToRgba(seriesAccentHex, 0.7),
+                                      color: seriesAccentHex,
+                                      boxShadow: `0 4px 12px ${hexToRgba(seriesAccentHex, 0.22)}`,
+                                    }
+                                  : undefined
+                              }
+                            >
+                              <span className="pointer-events-none flex items-center justify-center">
+                                <SeriesCheckButton
+                                  done={active}
+                                  styleType={opt.id}
+                                  accentHex={seriesAccentHex}
+                                  size="sm"
+                                  onClick={() => {}}
+                                />
+                              </span>
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11.5px] font-bold text-[#07142B] dark:text-white">
+                        When Checked Off
+                      </label>
+                      <div className="mt-2 grid grid-cols-3 gap-1.5">
+                        {CHECKED_TREATMENT_OPTIONS.map((opt) => {
+                          const active = activeCheckedTreatment === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                haptics.tick();
+                                onUpdateTask({ ...task, checkedTreatment: opt.id });
+                              }}
+                              className={`min-h-[34px] rounded-full border px-2 text-[10.5px] font-bold transition-all active:scale-95 ${
+                                active
+                                  ? 'border-transparent text-white shadow-sm'
+                                  : 'border-white/40 bg-white/25 text-[#0B234A]/80 dark:border-sky-300/15 dark:bg-sky-950/25 dark:text-sky-200/80'
+                              }`}
+                              style={active ? { backgroundColor: seriesAccentHex } : undefined}
+                            >
+                              {opt.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Interactive Live Preview */}
+                    <div
+                      className="flex items-center justify-between gap-2 rounded-[18px] border border-white/40 bg-white/35 px-3 py-2 transition-all dark:border-sky-300/15 dark:bg-sky-950/35"
+                      style={
+                        previewCheckDone && activeCheckedTreatment === 'tint'
+                          ? {
+                              backgroundColor: hexToRgba(seriesAccentHex, 0.16),
+                              borderColor: hexToRgba(seriesAccentHex, 0.45),
+                            }
+                          : undefined
+                      }
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <SeriesCheckButton
+                          done={previewCheckDone}
+                          styleType={activeChecklistStyle}
+                          accentHex={seriesAccentHex}
+                          onClick={() => {
+                            haptics.tick();
+                            setPreviewCheckDone((v) => !v);
+                          }}
+                          ariaLabel="Toggle live checklist preview"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptics.tick();
+                            setPreviewCheckDone((v) => !v);
+                          }}
+                          className="min-w-0 text-left"
+                        >
+                          <span
+                            className={`block truncate text-xs transition-all ${getCheckedLabelClass(
+                              activeCheckedTreatment,
+                              previewCheckDone,
+                            )}`}
+                            style={
+                              previewCheckDone && activeCheckedTreatment === 'tint'
+                                ? { color: seriesAccentHex }
+                                : undefined
+                            }
+                          >
+                            Live preview — tap to test
+                          </span>
+                        </button>
+                      </div>
+                      <span className="shrink-0 text-[9.5px] font-bold uppercase tracking-wide opacity-55">
+                        Preview
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -3673,7 +3939,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 setDockScheduleMenuOpen(false);
                 onSuggestSlot(task, targetScheduleSession.orderNum, targetScheduleSession.slot);
               }}
-              className="min-h-[38px] flex-1 rounded-full bg-blue-600 px-3 text-xs font-bold text-white"
+              className={`min-h-[38px] flex-1 rounded-full px-3 text-xs font-bold text-white ${customColor ? '' : 'bg-blue-600'}`}
+              style={customColor ? { backgroundColor: customColor } : undefined}
             >
               Auto Suggest
             </button>
@@ -3712,7 +3979,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 haptics.tap();
                 setDockScheduleMenuOpen((v) => !v);
               }}
-              className={`tactile-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r px-4 text-xs font-bold text-white shadow-lg whitespace-nowrap ${computed.stageTheme.ctaGrad}`}
+              className={`tactile-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r px-4 text-xs font-bold text-white shadow-lg whitespace-nowrap ${customColor ? '' : computed.stageTheme.ctaGrad}`}
+              style={customCtaStyle}
             >
               <CalendarPlus className="h-4 w-4 shrink-0" />
               <span className="truncate">

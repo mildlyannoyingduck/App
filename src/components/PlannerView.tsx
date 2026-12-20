@@ -1844,17 +1844,45 @@ export const PlannerView = memo(function PlannerView({
                   todayISO,
                 });
 
+                const customColor = task.colorTheme || null;
+                const customAlpha = (hex: string, a: number) => {
+                  const clean = hex.replace('#', '');
+                  if (clean.length !== 6) return `rgba(14,165,233,${a})`;
+                  return `rgba(${parseInt(clean.slice(0, 2), 16)}, ${parseInt(clean.slice(2, 4), 16)}, ${parseInt(clean.slice(4, 6), 16)}, ${a})`;
+                };
+
                 return (
                   <div
                     key={task.id}
                     ref={(el) => {
                       cardRefs.current[task.id] = el;
                     }}
-                    className={`animate-card-cascade perf-card rounded-[34px] border p-4 transition-transform duration-150 sm:p-5 ${
+                    className={`animate-card-cascade perf-card relative overflow-hidden rounded-[34px] border p-4 transition-transform duration-150 sm:p-5 ${
                       SUBJECT_GLASS_CARD[task.subject]
                     } ${isDragging ? 'z-20 scale-[1.02] ring-2 ring-cyan-400/75' : ''}`}
-                    style={{ '--stagger-i': idx } as CSSProperties}
+                    style={
+                      {
+                        '--stagger-i': idx,
+                        ...(customColor
+                          ? {
+                              borderColor: customAlpha(customColor, 0.5),
+                              boxShadow: `0 12px 30px -16px ${customAlpha(customColor, 0.45)}, inset 0 1px 0 rgba(255,255,255,0.52)`,
+                              backgroundImage: `radial-gradient(circle at 6% 12%, ${customAlpha(customColor, 0.22)} 0%, transparent 58%)`,
+                            }
+                          : {}),
+                      } as CSSProperties
+                    }
                   >
+                    {customColor && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-5 left-0 top-5 w-1.5 rounded-r-full"
+                        style={{
+                          backgroundColor: customColor,
+                          boxShadow: `0 0 12px ${customAlpha(customColor, 0.55)}`,
+                        }}
+                      />
+                    )}
                     <div className="relative z-10 flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-3.5">
                       <div className="flex min-w-0 flex-1 items-start gap-2.5 sm:gap-3">
                       <div className="flex shrink-0 flex-col items-center gap-1 pt-0.5">
@@ -1963,7 +1991,10 @@ export const PlannerView = memo(function PlannerView({
                             </p>
 
                             <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#0B234A]/72 dark:text-sky-200/75">
-                              <span className="tabular-nums font-bold text-blue-700 whitespace-nowrap dark:text-cyan-300">
+                              <span
+                                className={`tabular-nums font-bold whitespace-nowrap ${customColor ? '' : 'text-blue-700 dark:text-cyan-300'}`}
+                                style={customColor ? { color: customColor } : undefined}
+                              >
                                 S{Math.min(momentum.totalSessions, st.completedCount + (st.completedCount < momentum.totalSessions ? 1 : 0))}/{momentum.totalSessions}
                               </span>
                               <span className="opacity-35">·</span>
@@ -2012,26 +2043,48 @@ export const PlannerView = memo(function PlannerView({
                                   gridTemplateColumns: `repeat(${Math.min(10, plannedDaysCount)}, minmax(0, 1fr))`,
                                 }}
                               >
-                                {dayItems.map(({ dayNum, entry }) => (
-                                  <div
-                                    key={`seg-${task.id}-${dayNum}`}
-                                    className={`h-1.5 rounded-full ${
-                                      entry?.status === 'completed'
-                                        ? 'bg-emerald-500'
-                                        : entry?.status === 'partial'
-                                          ? 'bg-amber-400'
-                                          : entry?.status === 'overdue'
-                                            ? 'bg-orange-500/85'
-                                            : entry?.isUpNext
-                                              ? 'bg-cyan-400'
-                                              : entry?.status === 'queued'
-                                                ? 'bg-blue-500/25 dark:bg-sky-300/25'
-                                                : entry
-                                                  ? 'bg-blue-500/55 dark:bg-sky-300/45'
-                                                  : 'bg-blue-500/15 dark:bg-sky-300/15'
-                                    }`}
-                                  />
-                                ))}
+                                {dayItems.map(({ dayNum, entry }) => {
+                                  const useCustomSeg =
+                                    customColor &&
+                                    entry?.status !== 'completed' &&
+                                    entry?.status !== 'partial' &&
+                                    entry?.status !== 'overdue';
+                                  return (
+                                    <div
+                                      key={`seg-${task.id}-${dayNum}`}
+                                      className={`h-1.5 rounded-full ${
+                                        entry?.status === 'completed'
+                                          ? 'bg-emerald-500'
+                                          : entry?.status === 'partial'
+                                            ? 'bg-amber-400'
+                                            : entry?.status === 'overdue'
+                                              ? 'bg-orange-500/85'
+                                              : useCustomSeg
+                                                ? ''
+                                                : entry?.isUpNext
+                                                  ? 'bg-cyan-400'
+                                                  : entry?.status === 'queued'
+                                                    ? 'bg-blue-500/25 dark:bg-sky-300/25'
+                                                    : entry
+                                                      ? 'bg-blue-500/55 dark:bg-sky-300/45'
+                                                      : 'bg-blue-500/15 dark:bg-sky-300/15'
+                                      }`}
+                                      style={
+                                        useCustomSeg && customColor
+                                          ? {
+                                              backgroundColor: entry?.isUpNext
+                                                ? customColor
+                                                : entry?.status === 'queued'
+                                                  ? customAlpha(customColor, 0.28)
+                                                  : entry
+                                                    ? customAlpha(customColor, 0.62)
+                                                    : customAlpha(customColor, 0.16),
+                                            }
+                                          : undefined
+                                      }
+                                    />
+                                  );
+                                })}
                               </div>
                               <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 text-[10.5px]">
                                 {dayItems.slice(0, 8).map(({ dayNum, entry }) => (
@@ -2077,8 +2130,11 @@ export const PlannerView = memo(function PlannerView({
                             <div className="flex items-center gap-2.5">
                               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-blue-500/15 dark:bg-sky-300/15">
                                 <div
-                                  className={`h-full rounded-full transition-[width] duration-300 ${subj.bar}`}
-                                  style={{ width: `${Math.round((doneSub / totalSub) * 100)}%` }}
+                                  className={`h-full rounded-full transition-[width] duration-300 ${customColor ? '' : subj.bar}`}
+                                  style={{
+                                    width: `${Math.round((doneSub / totalSub) * 100)}%`,
+                                    ...(customColor ? { backgroundColor: customColor } : {}),
+                                  }}
                                 />
                               </div>
                               <span className="tabular-nums text-[11px] font-semibold text-[#0B234A]/75 dark:text-sky-200/80">
@@ -2097,8 +2153,11 @@ export const PlannerView = memo(function PlannerView({
                           <div className="mt-2.5 flex items-center gap-2.5">
                             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-blue-500/15 dark:bg-sky-300/15">
                               <div
-                                className={`h-full rounded-full transition-[width] duration-300 ${subj.bar}`}
-                                style={{ width: `${targetPct}%` }}
+                                className={`h-full rounded-full transition-[width] duration-300 ${customColor ? '' : subj.bar}`}
+                                style={{
+                                  width: `${targetPct}%`,
+                                  ...(customColor ? { backgroundColor: customColor } : {}),
+                                }}
                               />
                             </div>
                             <span className="tabular-nums text-[11px] font-semibold text-[#0B234A]/75 dark:text-sky-200/80">
@@ -2212,7 +2271,19 @@ export const PlannerView = memo(function PlannerView({
                                   );
                                 }}
                                 title="Auto-suggest best free gaps"
-                                className="tactile-press relative inline-flex min-h-[38px] items-center gap-1.5 overflow-hidden rounded-full bg-gradient-to-b from-blue-500 to-blue-700 px-3.5 text-xs font-semibold text-white shadow-[0_6px_16px_rgba(37,99,235,0.34),inset_0_1.5px_0_rgba(255,255,255,0.62)] dark:from-blue-400 dark:to-blue-600 whitespace-nowrap"
+                                className={`tactile-press relative inline-flex min-h-[38px] items-center gap-1.5 overflow-hidden rounded-full px-3.5 text-xs font-semibold text-white whitespace-nowrap ${
+                                  customColor
+                                    ? ''
+                                    : 'bg-gradient-to-b from-blue-500 to-blue-700 shadow-[0_6px_16px_rgba(37,99,235,0.34),inset_0_1.5px_0_rgba(255,255,255,0.62)] dark:from-blue-400 dark:to-blue-600'
+                                }`}
+                                style={
+                                  customColor
+                                    ? {
+                                        backgroundImage: `linear-gradient(180deg, ${customColor}, ${customAlpha(customColor, 0.85)})`,
+                                        boxShadow: `0 6px 16px ${customAlpha(customColor, 0.36)}, inset 0 1.5px 0 rgba(255,255,255,0.55)`,
+                                      }
+                                    : undefined
+                                }
                               >
                                 <span
                                   aria-hidden="true"
