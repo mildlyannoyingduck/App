@@ -21,6 +21,7 @@ import {
   RefreshCw,
   RotateCcw,
   Scissors,
+  Search,
   Sparkles,
   Trash2,
   Unlock,
@@ -76,10 +77,12 @@ import {
 } from '../types';
 import {
   addDaysISO,
+  diffDaysISO,
   formatShortDateISO,
   formatWeekOffsetLabel,
   formatWeekRange,
   getDayOfWeek,
+  getMondayISOForDate,
   getTodayISO,
   getWeekDaysForOffset,
   parseISODateLocal,
@@ -191,6 +194,7 @@ const SPOTLIGHT_ACTIVE_STYLE: Record<'all' | SubjectId, string> = {
 };
 
 const COMMUTE_OPTIONS = [0, 30, 60, 90, 120, 150, 180, 210];
+const TIME_SPAN_PRESETS = [15, 30, 45, 60, 90, 120, 150, 180, 240];
 
 function formatMinutesCompact(minutes: number): string {
   if (minutes <= 0) return 'Free';
@@ -283,6 +287,8 @@ export const TimetableView = memo(function TimetableView({
   const [hoveredOvernightSlotId, setHoveredOvernightSlotId] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<'all' | SlotCategory>('all');
   const [subjectFilter, setSubjectFilter] = useState<'all' | SubjectId>('all');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
   const isFilterActive = categoryFilter !== 'all' || subjectFilter !== 'all';
 
   const taskById = useMemo(() => {
@@ -290,6 +296,28 @@ export const TimetableView = memo(function TimetableView({
     tasks.forEach((t) => map.set(t.id, t));
     return map;
   }, [tasks]);
+
+  const searchResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = slots.filter((slot) => {
+      if (!q) return true;
+      const linkedTitle = slot.linkedTaskId ? (taskById.get(slot.linkedTaskId)?.title ?? '') : '';
+      const subjName = SUBJECT_META[slot.subject]?.name ?? slot.subject;
+      const haystack = `${slot.title} ${slot.subtitle ?? ''} ${subjName} ${slot.day} ${slot.notes ?? ''} ${linkedTitle}`.toLowerCase();
+      return haystack.includes(q);
+    });
+    return [...list].sort((a, b) => {
+      if (Boolean(a.isUnscheduled) !== Boolean(b.isUnscheduled)) {
+        return a.isUnscheduled ? 1 : -1;
+      }
+      const dateCmp = (a.specificDateISO ?? '').localeCompare(b.specificDateISO ?? '');
+      if (a.specificDateISO && b.specificDateISO && dateCmp !== 0) return dateCmp;
+      const dayCmp = DAYS_ORDER.indexOf(a.day) - DAYS_ORDER.indexOf(b.day);
+      if (dayCmp !== 0) return dayCmp;
+      return toMinutes(a.startTime) - toMinutes(b.startTime);
+    });
+  }, [slots, searchQuery, taskById]);
+
   const [nowMinutes, setNowMinutes] = useState(() => {
     const d = new Date();
     return d.getHours() * 60 + d.getMinutes();
@@ -893,6 +921,26 @@ export const TimetableView = memo(function TimetableView({
     setClassDropdownOpen(false);
     setSheetOpen(true);
   }, []);
+
+  const handleJumpToSearchResult = useCallback(
+    (slot: TimetableSlot) => {
+      haptics.tap();
+      setSearchOpen(false);
+      if (!slot.isUnscheduled) {
+        if (slot.specificDateISO) {
+          const curMonISO = getMondayISOForDate(getTodayISO());
+          const targetMonISO = getMondayISOForDate(slot.specificDateISO);
+          const diffWeeks = Math.round(diffDaysISO(curMonISO, targetMonISO) / 7);
+          setWeekOffset(diffWeeks);
+          setActiveDay(getDayOfWeek(parseISODateLocal(slot.specificDateISO)));
+        } else {
+          setActiveDay(slot.day);
+        }
+      }
+      openExistingSlot(slot);
+    },
+    [openExistingSlot, setWeekOffset],
+  );
 
   const handleGridSlotTap = (slot: TimetableSlot, dateISO: string) => {
     if (suppressNextClickRef.current) {
@@ -1625,6 +1673,19 @@ export const TimetableView = memo(function TimetableView({
               <span>Day Builder</span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tap();
+              setSearchOpen(true);
+            }}
+            aria-label="Search sessions in timetable"
+            title="Search Sessions"
+            className="ios-glass inline-flex h-[40px] w-[40px] items-center justify-center rounded-full text-blue-700 transition-transform duration-100 active:scale-90 dark:text-cyan-200 shrink-0"
+          >
+            <Search className="h-4 w-4" />
+          </button>
 
           <button
             type="button"
@@ -4161,6 +4222,41 @@ export const TimetableView = memo(function TimetableView({
                 </div>
               </div>
 
+              {/* Quick Time Span Selector */}
+              <div className="mt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                    Time Span
+                  </label>
+                  <span className="tabular-nums text-[11px] font-semibold text-blue-700 dark:text-cyan-300">
+                    {invalidTimeRange ? 'Pick duration' : formatDuration(previewDuration)}
+                  </span>
+                </div>
+                <div className="no-scrollbar mt-1.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {TIME_SPAN_PRESETS.map((mins) => {
+                    const active = !invalidTimeRange && previewDuration === mins;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => {
+                          haptics.tick();
+                          const nextEndMin = (toMinutes(startTime) + mins) % 1440;
+                          setEndTime(minutesToHHMM(nextEndMin));
+                        }}
+                        className={`tactile-press shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold tabular-nums whitespace-nowrap transition-colors ${
+                          active
+                            ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                            : 'ios-glass-control text-[#0B234A]/80 dark:text-sky-100'
+                        }`}
+                      >
+                        {formatMinutesCompact(mins)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {isOvernightPreview && !invalidTimeRange && (
                 <div className="mt-2.5 flex items-center gap-2 rounded-full border border-indigo-400/35 bg-indigo-500/12 px-3.5 py-2 text-[11px] font-semibold text-indigo-800 dark:border-indigo-300/30 dark:bg-indigo-400/15 dark:text-indigo-200">
                   <MoonStar className="h-3.5 w-3.5 shrink-0" />
@@ -4584,6 +4680,126 @@ export const TimetableView = memo(function TimetableView({
           onClose={() => setClockTarget(null)}
         />
       )}
+
+      {/* Timetable Session Search Sheet */}
+      <CrystalSheet
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        zIndexClass="z-[75]"
+        maxWidthClass="max-w-lg"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-blue-700 dark:text-cyan-300">
+              Timetable
+            </p>
+            <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-[#07142B] dark:text-white">
+              Search Sessions
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(false)}
+            aria-label="Close session search"
+            className="ios-glass-control inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#07142B] transition-transform active:scale-90 dark:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="ios-glass-control mt-3.5 flex items-center gap-2 rounded-full px-3.5 py-2">
+          <Search className="h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-300" />
+          <input
+            type="text"
+            autoFocus
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by session name, subject, day or series..."
+            className="min-w-0 flex-1 bg-transparent text-sm text-[#07142B] placeholder:text-[#0B234A]/45 focus:outline-none dark:text-white dark:placeholder:text-sky-200/45"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tick();
+                setSearchQuery('');
+              }}
+              aria-label="Clear search"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-[#0B234A] dark:text-sky-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between px-1 text-[11px] font-medium text-[#0B234A]/65 dark:text-sky-200/70">
+          <span>
+            {searchQuery.trim()
+              ? `${searchResults.length} match${searchResults.length === 1 ? '' : 'es'}`
+              : `${searchResults.length} session${searchResults.length === 1 ? '' : 's'} total`}
+          </span>
+          <span>Tap to jump &amp; edit</span>
+        </div>
+
+        <div className="mt-2.5 space-y-2 pb-1">
+          {searchResults.length === 0 ? (
+            <div className="ios-glass-control rounded-[24px] px-4 py-8 text-center">
+              <p className="text-sm font-semibold text-[#07142B] dark:text-white">
+                No matching sessions
+              </p>
+              <p className="mt-1 text-xs text-[#0B234A]/65 dark:text-sky-200/70">
+                Try another keyword like a subject, teacher, or series name.
+              </p>
+            </div>
+          ) : (
+            searchResults.slice(0, 60).map((slot) => {
+              const meta = getSlotVisualMeta(slot);
+              const linked = slot.linkedTaskId ? taskById.get(slot.linkedTaskId) : undefined;
+              const durMins = slot.isUnscheduled && slot.plannedDurationMins
+                ? slot.plannedDurationMins
+                : getDurationMinutes(slot.startTime, slot.endTime);
+              return (
+                <button
+                  key={`search-${slot.id}`}
+                  type="button"
+                  onClick={() => handleJumpToSearchResult(slot)}
+                  className="ios-glass-control tactile-press flex w-full items-center justify-between gap-3 rounded-[22px] px-3.5 py-3 text-left transition-colors"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: meta.accentHex }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-[#07142B] dark:text-white">
+                        {slot.title}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
+                        {slot.isUnscheduled
+                          ? `Queued · ${formatDuration(durMins)}`
+                          : `${slot.specificDateISO ? formatShortDateISO(slot.specificDateISO) : slot.day} · ${formatTime12h(slot.startTime)}–${formatTime12h(slot.endTime)} · ${formatDuration(durMins)}`}
+                        {linked ? ` · ${linked.title}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {slot.isUnscheduled ? (
+                      <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                        Queued
+                      </span>
+                    ) : slot.specificDateISO ? (
+                      <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-cyan-300">
+                        One-off
+                      </span>
+                    ) : null}
+                    <ChevronRight className="h-4 w-4 opacity-45" />
+                  </div>
+                </button>
+              );
+            })
+          )}
+        </div>
+      </CrystalSheet>
 
       {/* Stylish 1-Tap Session Quick-Peek Popup (Tap 2 / Button jumps straight to Full View) */}
       {peekSlot && peekTarget && typeof document !== 'undefined' && createPortal(
