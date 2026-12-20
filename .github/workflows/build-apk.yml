@@ -7,16 +7,17 @@ on:
 
 jobs:
   build-apk:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -24,10 +25,18 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Configure preinstalled Android SDK
+      - name: Configure Android SDK (API 34)
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            SDKMANAGER="${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          else
+            SDKMANAGER="$(command -v sdkmanager)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Cache persistent Android debug keystore for in-place APK updates
         uses: actions/cache@v4
@@ -35,36 +44,72 @@ jobs:
           path: ~/.android/debug.keystore
           key: thisweek-debug-keystore-v1
 
+      - name: Verify or reset cached debug keystore
+        run: |
+          if [ -f "$HOME/.android/debug.keystore" ]; then
+            if [ ! -s "$HOME/.android/debug.keystore" ] || ! keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android > /dev/null 2>&1; then
+              echo "Cached debug.keystore was empty or invalid — removing so Gradle regenerates it."
+              rm -f "$HOME/.android/debug.keystore"
+            fi
+          fi
+
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package.json') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Install web dependencies
-        run: npm install --legacy-peer-deps
+        run: npm install --legacy-peer-deps --no-audit --no-fund
 
       - name: Build production web bundle
         run: npm run build
 
-      - name: Install Capacitor Android packages
-        run: npm install --no-save --legacy-peer-deps @capacitor/core@^6.2.0 @capacitor/cli@^6.2.0 @capacitor/android@^6.2.0
+      - name: Install Capacitor 6 Android packages
+        run: npm install --no-save --legacy-peer-deps --no-audit --no-fund @capacitor/core@6.2.4 @capacitor/cli@6.2.4 @capacitor/android@6.2.4
 
-      - name: Generate Android project
+      - name: Generate and sync Android project
         run: |
           rm -rf android
           npx cap add android
-
-      - name: Sync Capacitor assets
-        run: npx cap sync android
+          npx cap sync android
+          echo "sdk.dir=${ANDROID_HOME}" > android/local.properties
+          if [ -f android/gradle.properties ]; then
+            grep -q '^org\.gradle\.jvmargs=' android/gradle.properties \
+              && sed -i 's/^org\.gradle\.jvmargs=.*/org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8/' android/gradle.properties \
+              || echo 'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' >> android/gradle.properties
+          fi
 
       - name: Generate native app icons from public/pwa-512x512.png & inject v8.0.8 config
         run: |
           ls -lh public/pwa-512x512.png
-          python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+          python3 -c "import PIL" 2>/dev/null \
+            || python3 -m pip install --quiet --break-system-packages pillow \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
           python3 native-android/patch_android.py
           ls -lh android/app/src/main/res/mipmap-xxxhdpi/ic_launcher*.png
 
       - name: Build Debug APK
         run: |
-          cat android/app/src/main/AndroidManifest.xml
+          set -o pipefail
+          echo "JAVA_HOME=${JAVA_HOME}"
+          java -version
           cd android
           chmod +x gradlew
-          ./gradlew clean assembleDebug --rerun-tasks --no-daemon --stacktrace
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee ../gradle-build.log
+
+      - name: Upload Gradle log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: gradle-build.log
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4

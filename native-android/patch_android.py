@@ -120,18 +120,11 @@ def generate_launcher_icons() -> None:
             '</resources>\n'
         )
 
-    drawable_dir = os.path.join(RES_DIR, "drawable")
-    os.makedirs(drawable_dir, exist_ok=True)
-    with open(os.path.join(drawable_dir, "ic_launcher_background.xml"), "w", encoding="utf-8") as f:
-        f.write(
-            '<?xml version="1.0" encoding="utf-8"?>\n'
-            '<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="#000000"/>\n'
-        )
-
-    # Remove Capacitor default foreground drawables that could shadow our mipmap icon
+    # Remove Capacitor default foreground/background drawables that could shadow or conflict with our mipmap/color resources
     for stale_rel in (
         os.path.join("drawable-v24", "ic_launcher_foreground.xml"),
         os.path.join("drawable", "ic_launcher_foreground.xml"),
+        os.path.join("drawable", "ic_launcher_background.xml"),
     ):
         stale_path = os.path.join(RES_DIR, stale_rel)
         if os.path.exists(stale_path):
