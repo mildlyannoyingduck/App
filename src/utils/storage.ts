@@ -1,3 +1,4 @@
+import bakedBackup20261222 from '../data/bakedBackup20261222.json';
 import { buildCleanDefaultClassSlots, resolveSlotSessionKind } from '../data/previewData';
 import {
   AppearanceStudioConfig,
@@ -47,6 +48,7 @@ const KEYS = {
   unifiedSessionsV503: 'thisweek_unified_sessions_v503',
   seriesTemplates: 'thisweek_series_templates_v599',
   wealth: 'thisweek_wealth_v8',
+  bakedSeed20261222: 'thisweek_baked_seed_20261222_v1',
 };
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -1031,6 +1033,30 @@ export function applyVaultBundle(bundle: ThisWeekBackupBundle): void {
   if (data.wealth) saveWealthState(data.wealth);
   if (data.studio) saveStudioConfig(data.studio);
   if (Array.isArray(data.seriesTemplates)) saveSeriesTemplates(data.seriesTemplates);
+}
+
+/**
+ * Seeds the baked 2026-12-22 cleaned schedule snapshot verbatim once so the app
+ * opens immediately ready to use (works offline and inside WebView/APK).
+ * Subsequent user edits persist normally and are never overwritten.
+ */
+export function ensureBakedBackupSeeded(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    if (window.localStorage.getItem(KEYS.bakedSeed20261222) === '1') return false;
+    const bundle = bakedBackup20261222 as unknown as ThisWeekBackupBundle;
+    if (!bundle || bundle.app !== 'ThisWeek' || !bundle.data || !Array.isArray(bundle.data.slots)) {
+      return false;
+    }
+    applyVaultBundle(bundle);
+    window.localStorage.setItem(KEYS.legacyRevCleanedV501, '1');
+    window.localStorage.setItem(KEYS.unifiedSessionsV503, '1');
+    window.localStorage.setItem(KEYS.fridayAnchorLocked20261123, '1');
+    window.localStorage.setItem(KEYS.bakedSeed20261222, '1');
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function importVaultJson(rawJson: string): ThisWeekBackupBundle | null {
