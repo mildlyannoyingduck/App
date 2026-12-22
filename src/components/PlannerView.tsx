@@ -66,6 +66,7 @@ import {
   applyTemplateVariables,
   buildTemplateFromSeries,
 } from '../utils/seriesTemplates';
+import { buildDefaultSeasons } from '../utils/seasonUtils';
 import { formatDuration, formatTime12h, getDurationMinutes, getEffectiveDurationMinutes, toMinutes } from '../utils/timeUtils';
 import {
   CrystalBoltIcon,
@@ -74,7 +75,7 @@ import {
   CrystalStarIcon,
   CustomGlyphIcon,
 } from './CrystalIcons';
-import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { RegularSlotDetailSheet } from './RegularSlotDetailSheet';
 import { SeriesRing } from './SeriesSessionPrimitives';
 import { SmartSlotPickerPayload } from './SmartSlotPickerSheet';
@@ -407,6 +408,8 @@ export const PlannerView = memo(function PlannerView({
   const [tplVarClass, setTplVarClass] = useState('');
   const [newCoverMix, setNewCoverMix] = useState<'recordings' | 'rec-rev' | 'full-cover'>('rec-rev');
   const [newRecurrencePattern, setNewRecurrencePattern] = useState<SeriesRecurrencePattern>('none');
+  const [newUseSeasons, setNewUseSeasons] = useState(false);
+  const [newSeasonCount, setNewSeasonCount] = useState(2);
 
   const [inspectTaskId, setInspectTaskId] = useState<string | null>(null);
   const [inspectSlotId, setInspectSlotId] = useState<string | null>(null);
@@ -832,6 +835,8 @@ export const PlannerView = memo(function PlannerView({
     setTplVarClass('');
     setNewCoverMix('rec-rev');
     setNewRecurrencePattern('none');
+    setNewUseSeasons(false);
+    setNewSeasonCount(2);
     setCreateOpen(true);
   };
 
@@ -875,6 +880,11 @@ export const PlannerView = memo(function PlannerView({
       : Math.max(1, Math.round(newPlannedDays) || 1);
     const targetHoursNum = parseFloat(newTargetHours);
 
+    const seasonsForCreate =
+      newUseSeasons
+        ? buildDefaultSeasons(Math.max(1, Math.round(newSeasonCount) || 1), newUnitId || undefined, Date.now())
+        : undefined;
+
     const created: StudyTask = {
       id: `${newKind === 'homework' ? 'hw' : newKind === 'missed' ? 'missed-s' : 'series'}-${Date.now()}`,
       title: newTitle.trim(),
@@ -910,6 +920,7 @@ export const PlannerView = memo(function PlannerView({
       autoBlockDefault: newAutoBlock,
       recurrencePattern: newRecurrencePattern,
       coverMixPreset: newKind === 'missed' ? newCoverMix : undefined,
+      seasons: seasonsForCreate,
     };
     onAddTask(created);
 
@@ -1030,6 +1041,26 @@ export const PlannerView = memo(function PlannerView({
           allowOvernight: endTotal > 1440,
         });
       }
+    }
+
+    if (seasonsForCreate && seasonsForCreate.length > 0 && createdSessions.length > 0) {
+      const k = seasonsForCreate.length;
+      const total = createdSessions.length;
+      const basePerSeason = Math.floor(total / k);
+      const remainder = total % k;
+      let cursor = 0;
+      seasonsForCreate.forEach((sn, sIdx) => {
+        const size = basePerSeason + (sIdx < remainder ? 1 : 0);
+        for (let localIdx = 0; localIdx < size && cursor < total; localIdx++) {
+          const sess = createdSessions[cursor];
+          createdSessions[cursor] = {
+            ...sess,
+            seasonId: sn.id,
+            subtitle: `${sn.title} · Session ${localIdx + 1}`,
+          };
+          cursor += 1;
+        }
+      });
     }
 
     if (onAddSlot) {
@@ -1592,13 +1623,16 @@ export const PlannerView = memo(function PlannerView({
           {filterTab === 'standalone' ? (
             visibleStandaloneSessions.length === 0 ? (
               <section className="ios-glass mt-4 flex flex-col items-center justify-center rounded-[34px] px-6 py-12 text-center">
-                <Inbox className="h-8 w-8 text-cyan-600 dark:text-cyan-300" />
-                <p className="mt-3 text-sm font-semibold text-[#07142B] dark:text-white">
-                  No standalone queued sessions yet
-                </p>
-                <p className="mt-1 max-w-sm text-xs text-[#0B234A]/70 dark:text-sky-200/75">
-                  Queue a standalone session from Home Quick Add or unschedule any Timetable block to keep it here until you assign a day and time.
-                </p>
+                <Inbox className="empty-float-breathe h-8 w-8 text-cyan-600 dark:text-cyan-300" />
+                <div className="mt-3 flex items-center justify-center gap-1.5">
+                  <p className="text-sm font-semibold text-[#07142B] dark:text-white">
+                    No standalone queued sessions
+                  </p>
+                  <InfoTip
+                    title="Standalone Queue"
+                    text="Queue a standalone session from Home Quick Add or unschedule any Timetable block to keep it here until you assign a day and time."
+                  />
+                </div>
               </section>
             ) : (
               <section key={filterTab} className="mt-4 space-y-2.5">
@@ -2029,6 +2063,14 @@ export const PlannerView = memo(function PlannerView({
                               >
                                 S{Math.min(momentum.totalSessions, st.completedCount + (st.completedCount < momentum.totalSessions ? 1 : 0))}/{momentum.totalSessions}
                               </span>
+                              {task.seasons && task.seasons.length > 0 && (
+                                <>
+                                  <span className="opacity-35">·</span>
+                                  <span className="font-semibold whitespace-nowrap text-violet-700 dark:text-violet-300">
+                                    {task.seasons.length} Season{task.seasons.length === 1 ? '' : 's'}
+                                  </span>
+                                </>
+                              )}
                               <span className="opacity-35">·</span>
                               <span className="whitespace-nowrap">{momentum.paceLabel}</span>
                               {task.kind === 'revision-loop' && (task.cycleWeekISO || task.deadlineISO) && (
@@ -2376,7 +2418,7 @@ export const PlannerView = memo(function PlannerView({
           <div>
             <div className="flex items-center justify-between">
               <label className="block text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                Start From Template (Optional)
+                Start From Template
               </label>
               {selectedTemplateId && (
                 <button
@@ -2586,7 +2628,7 @@ export const PlannerView = memo(function PlannerView({
           {newKind === 'homework' && classOptions.length > 0 ? (
             <div>
               <label className="block text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                From Class (Optional)
+                From Class
               </label>
               <select
                 value={newSourceClassSlotId}
@@ -2623,7 +2665,7 @@ export const PlannerView = memo(function PlannerView({
           ) : SYLLABUS_UNITS[newSubject].length > 0 ? (
             <div>
               <label className="block text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                Syllabus Unit (Optional)
+                Syllabus Unit
               </label>
               <select
                 value={newUnitId}
@@ -2705,11 +2747,78 @@ export const PlannerView = memo(function PlannerView({
             </div>
           </div>
 
-          {/* Optional Deadline with explicit No Deadline option */}
+          {/* Seasons Split (v8.1.1 — uncapped) */}
+          <div className="ios-glass-control rounded-[22px] p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <p className="text-xs font-bold text-[#07142B] dark:text-white">
+                  Split into Seasons
+                </p>
+                <InfoTip
+                  title="Seasons"
+                  text="Groups sessions under Series > Seasons > Sessions. Session numbers reset inside each season (Session 1, Session 2…). You can create any number of seasons and add sessions later."
+                />
+              </div>
+              <LiquidSwitch
+                checked={newUseSeasons}
+                onToggle={() => setNewUseSeasons((v) => !v)}
+                ariaLabel="Toggle split into seasons"
+              />
+            </div>
+
+            {newUseSeasons && (
+              <div className="space-y-1.5 pt-0.5">
+                <div className="flex items-center gap-1.5">
+                  <div className="grid flex-1 grid-cols-3 gap-1 rounded-full bg-white/40 p-1 dark:bg-white/[0.06]">
+                    {[2, 3, 4].map((cnt) => (
+                      <button
+                        key={`sc-${cnt}`}
+                        type="button"
+                        onClick={() => {
+                          haptics.tick();
+                          setNewSeasonCount(cnt);
+                        }}
+                        className={`tabular-nums min-h-[30px] rounded-full text-xs font-semibold transition-colors ${
+                          newSeasonCount === cnt
+                            ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
+                            : 'text-[#0B234A]/75 dark:text-sky-200/80'
+                        }`}
+                      >
+                        {cnt} Seasons
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    min={1}
+                    value={newSeasonCount}
+                    onChange={(e) =>
+                      setNewSeasonCount(Math.max(1, Math.round(Number(e.target.value) || 1)))
+                    }
+                    aria-label="Number of seasons"
+                    className="ios-glass-control tabular-nums min-h-[38px] w-16 rounded-full px-2 text-center text-xs font-bold focus:outline-none"
+                  />
+                </div>
+                <p className="text-[10.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                  {(() => {
+                    const k = Math.max(1, Math.round(newSeasonCount) || 1);
+                    if (newPlannedDays < k) {
+                      return `${newPlannedDays} session${newPlannedDays === 1 ? '' : 's'} across ${k} seasons`;
+                    }
+                    const base = Math.floor(newPlannedDays / k);
+                    const rem = newPlannedDays % k;
+                    return `${newPlannedDays} sessions → ${k} season${k === 1 ? '' : 's'} (${rem > 0 ? `${base}–${base + 1}` : base} each)`;
+                  })()}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Deadline */}
           <div>
             <div className="flex items-center justify-between">
               <label className="text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                Deadline (Optional)
+                Deadline
               </label>
               {newDeadlineISO && (
                 <button
@@ -2853,7 +2962,7 @@ export const PlannerView = memo(function PlannerView({
             </div>
             <div>
               <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                Target Hours (Optional)
+                Target Hours
               </label>
               <input
                 type="number"
@@ -2910,9 +3019,15 @@ export const PlannerView = memo(function PlannerView({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-              Quick Backlog Items (Optional · you can also add tasks inside each Day)
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label className="block text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                Quick Backlog Items
+              </label>
+              <InfoTip
+                title="Backlog Items"
+                text="Shared checklist items for this series. You can also add specific tasks inside each session later."
+              />
+            </div>
             <div className="mt-1 flex gap-2">
               <input
                 type="text"

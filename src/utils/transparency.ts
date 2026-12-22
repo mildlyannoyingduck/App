@@ -108,6 +108,7 @@ export function applyStudioAppearanceVars(
   const root = document.documentElement;
 
   root.classList.toggle('studio-prism', eff.prismBorders);
+  root.classList.toggle('subject-color-wash', Boolean(studio.subjectColorWash));
   root.classList.remove('palette-neon-frost', 'palette-pastel-prism', 'palette-vivid-lab');
   if (eff.subjectPalette !== 'classic') {
     root.classList.add(`palette-${eff.subjectPalette}`);

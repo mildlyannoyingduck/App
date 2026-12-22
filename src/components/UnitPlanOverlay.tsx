@@ -14,6 +14,7 @@ import {
   Flame,
   GitMerge,
   GripVertical,
+  Info,
   Link2,
   Lock,
   Play,
@@ -49,6 +50,7 @@ import {
   SeriesChecklistStyle,
   SeriesRecurrencePattern,
   SeriesRingStyle,
+  SeriesSeason,
   SessionKind,
   SlotCategory,
   StudyChecklistItem,
@@ -100,6 +102,7 @@ import {
 } from './CrystalIcons';
 import {
   CrystalSheet,
+  InfoTip,
   LiquidAccordion,
   LiquidSegmentedControl,
   LiquidSwitch,
@@ -115,7 +118,12 @@ import {
   UnifiedStatusKind,
   getSessionIconGlyph,
 } from './SeriesSessionPrimitives';
+import { SwipeableSessionRow } from './SwipeableSessionRow';
 import { SeriesCalendarCard } from './SeriesCalendarCard';
+import {
+  buildSeasonSlotLabelMap,
+  getSortedSeasons,
+} from '../utils/seasonUtils';
 
 export type LinkedSlotStatus = 'completed' | 'partial' | 'overdue' | 'upcoming' | 'queued';
 
@@ -363,6 +371,11 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
   >(null);
   const [expandedDoneSlots, setExpandedDoneSlots] = useState<Record<string, boolean>>({});
   const [previewCheckDone, setPreviewCheckDone] = useState(true);
+
+  // Optional Seasons states (v8.1.0)
+  const [collapsedSeasonIds, setCollapsedSeasonIds] = useState<Record<string, boolean>>({});
+  const [seasonInfoId, setSeasonInfoId] = useState<string | null>(null);
+  const [seasonDeleteTarget, setSeasonDeleteTarget] = useState<SeriesSeason | null>(null);
 
   const isOpen = Boolean(task && stats);
   const onCloseRef = useRef(onClose);
@@ -612,6 +625,9 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     } else {
       setSelectedSessionId(null);
     }
+    setCollapsedSeasonIds({});
+    setSeasonInfoId(null);
+    setSeasonDeleteTarget(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task?.id]);
 
@@ -621,6 +637,17 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     selectedSessionId
       ? computed.sessions.find((s) => s.slot.id === selectedSessionId) ?? null
       : null;
+
+  const seasons = getSortedSeasons(task);
+  const hasSeasons = seasons.length > 0;
+  const seasonLabelMap = buildSeasonSlotLabelMap(
+    task,
+    computed.sessions.map((s) => s.slot),
+  );
+  const seasonById = new Map<string, SeriesSeason>();
+  seasons.forEach((sn) => seasonById.set(sn.id, sn));
+  const seasonIndexMap = new Map<string, number>();
+  seasons.forEach((sn, i) => seasonIndexMap.set(sn.id, i + 1));
 
   const targetScheduleSession =
     selectedSession && selectedSession.isQueued && !selectedSession.isDone
@@ -864,7 +891,12 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     }
   };
 
-  const handleAddMixedSession = (presetKind: SessionKind, customDur?: number, titleOverride?: string) => {
+  const handleAddMixedSession = (
+    presetKind: SessionKind,
+    customDur?: number,
+    titleOverride?: string,
+    targetSeasonId?: string,
+  ) => {
     if (!onAddSlot) return;
     haptics.tick();
     const nextIdx = computed.totalSessions + 1;
@@ -874,6 +906,13 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     const endTotal = startMins + dur;
     const newId = `session-${task.id}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
     const prevSlot = computed.sessions[computed.sessions.length - 1]?.slot;
+    const resolvedSeasonId = targetSeasonId || (hasSeasons ? seasons[seasons.length - 1].id : undefined);
+    const targetSeason = resolvedSeasonId ? seasonById.get(resolvedSeasonId) : undefined;
+    const seasonExistingCount = resolvedSeasonId
+      ? computed.sessions.filter((s) => s.slot.seasonId === resolvedSeasonId).length
+      : 0;
+    const seasonNextNum = seasonExistingCount + 1;
+    const seasonNumLabel = resolvedSeasonId ? seasonIndexMap.get(resolvedSeasonId) : undefined;
     const newSession: TimetableSlot = {
       id: newId,
       day: 'Mon',
@@ -883,15 +922,23 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
       sessionKind: presetKind,
       playbackSpeed: presetKind === 'recording' ? 1.25 : undefined,
       subject: task.subject,
-      unitId: task.unitId,
+      unitId: targetSeason?.unitId || task.unitId,
       taskKind: task.kind === 'homework' ? 'homework' : task.kind === 'missed' ? 'missed' : 'unit-covering',
-      title: titleOverride || `${kindMeta.short} · Session ${nextIdx}`,
-      subtitle: `${task.title} · S${nextIdx}`,
+      title:
+        titleOverride ||
+        (resolvedSeasonId && seasonNumLabel
+          ? `${kindMeta.short} · Session ${seasonNextNum}`
+          : `${kindMeta.short} · Session ${nextIdx}`),
+      subtitle:
+        resolvedSeasonId && targetSeason
+          ? `${targetSeason.title} · Session ${seasonNextNum}`
+          : `${task.title} · S${nextIdx}`,
       autoBlock: task.autoBlockDefault,
       mode: 'online',
       travelBeforeMins: 0,
       travelAfterMins: 0,
       linkedTaskId: task.id,
+      seasonId: resolvedSeasonId,
       seriesDayIndex: nextIdx,
       seriesOrder: nextIdx,
       isUnscheduled: true,
@@ -903,8 +950,90 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     };
     onAddSlot(newSession);
     onUpdateTask({ ...task, plannedDays: nextIdx });
+    if (resolvedSeasonId && collapsedSeasonIds[resolvedSeasonId]) {
+      setCollapsedSeasonIds((prev) => ({ ...prev, [resolvedSeasonId]: false }));
+    }
     setSelectedSessionId(newId);
     return newId;
+  };
+
+  // Optional Seasons Management (v8.1.0)
+  const handleAddSeason = () => {
+    haptics.success();
+    const nextOrder = seasons.length > 0 ? Math.max(...seasons.map((s) => s.order)) + 1 : 1;
+    const newSeason: SeriesSeason = {
+      id: `season-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      title: `Season ${nextOrder}`,
+      unitId: task.unitId || undefined,
+      order: nextOrder,
+    };
+    const nextSeasons = [...seasons, newSeason];
+    onUpdateTask({ ...task, seasons: nextSeasons });
+    // First time enabling seasons on an existing flat series: tuck existing sessions into Season 1
+    if (seasons.length === 0 && onUpdateSlot) {
+      computed.sessions.forEach((s) => {
+        if (!s.slot.seasonId) {
+          onUpdateSlot({ ...s.slot, seasonId: newSeason.id });
+        }
+      });
+    }
+    setSyncNotice(`Added ${newSeason.title}`);
+    scheduleTimeout(() => setSyncNotice(null), 2600);
+  };
+
+  const handleUpdateSeason = (updated: SeriesSeason) => {
+    const nextSeasons = seasons.map((sn) => (sn.id === updated.id ? updated : sn));
+    onUpdateTask({ ...task, seasons: nextSeasons });
+  };
+
+  const handleDeleteSeasonKeepSessions = (season: SeriesSeason) => {
+    onPushUndo?.(`Remove ${season.title} (keep sessions)`);
+    haptics.tap();
+    if (onUpdateSlot) {
+      computed.sessions.forEach((s) => {
+        if (s.slot.seasonId === season.id) {
+          onUpdateSlot({ ...s.slot, seasonId: undefined });
+        }
+      });
+    }
+    const remaining = seasons
+      .filter((sn) => sn.id !== season.id)
+      .map((sn, i) => ({ ...sn, order: i + 1 }));
+    onUpdateTask({
+      ...task,
+      seasons: remaining.length > 0 ? remaining : undefined,
+    });
+    setSeasonDeleteTarget(null);
+    if (seasonInfoId === season.id) setSeasonInfoId(null);
+  };
+
+  const handleDeleteSeasonWithSessions = (season: SeriesSeason) => {
+    onPushUndo?.(`Delete ${season.title} & its sessions`);
+    haptics.tap();
+    const doomed = computed.sessions.filter((s) => s.slot.seasonId === season.id);
+    doomed.forEach((s) => onDeleteLinkedSlot(s.slot.id));
+    const remaining = seasons
+      .filter((sn) => sn.id !== season.id)
+      .map((sn, i) => ({ ...sn, order: i + 1 }));
+    const nextCount = Math.max(1, computed.totalSessions - doomed.length);
+    onUpdateTask({
+      ...task,
+      seasons: remaining.length > 0 ? remaining : undefined,
+      plannedDays: nextCount,
+    });
+    setSeasonDeleteTarget(null);
+    if (seasonInfoId === season.id) setSeasonInfoId(null);
+  };
+
+  const handleMoveSessionToSeason = (slot: TimetableSlot, nextSeasonId: string | undefined) => {
+    if (!onUpdateSlot) return;
+    haptics.tick();
+    const targetSeason = nextSeasonId ? seasonById.get(nextSeasonId) : undefined;
+    onUpdateSlot({
+      ...slot,
+      seasonId: nextSeasonId,
+      unitId: targetSeason?.unitId || slot.unitId,
+    });
   };
 
   // Mixed-Mode Chemistry Solution: 1-tap Recording → Revision → Questions chained pipeline
@@ -1859,16 +1988,32 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
           {/* 2. CONNECTED SESSIONS LIST */}
           <section className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-              <div>
+              <div className="flex items-center gap-1.5">
                 <h2 className="text-sm font-bold tracking-tight text-[#07142B] dark:text-white">
-                  Sessions ({computed.totalSessions})
+                  {hasSeasons
+                    ? `${seasons.length} Seasons · ${computed.totalSessions} Sessions`
+                    : `Sessions (${computed.totalSessions})`}
                 </h2>
-                <p className="text-[11px] text-[#0B234A]/68 dark:text-sky-200/75">
-                  Mix Recordings, Revision &amp; Questions cleanly · drag handles to reorder
-                </p>
+                <InfoTip
+                  title={hasSeasons ? 'Seasons & Sessions' : 'Sessions'}
+                  text={
+                    hasSeasons
+                      ? 'Tap a season to collapse or expand it. Session numbering resets to Session 1 inside each season. Use the info icon next to a season to edit its name, goal, unit, or color.'
+                      : 'Mix Recordings, Revision, and Questions freely. Drag the grip handles to reorder sessions, or tap + Season to group them.'
+                  }
+                />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAddSeason}
+                  className="ios-glass-control tactile-press inline-flex min-h-[36px] items-center gap-1 rounded-full px-3 text-xs font-semibold text-[#07142B] dark:text-sky-100 whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Season</span>
+                </button>
+
                 <LiquidSegmentedControl
                   options={[
                     { id: 'list', label: 'List' },
@@ -1902,27 +2047,39 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
             {sessionsViewMode === 'calendar' ? (
               <SeriesCalendarCard
                 task={task}
-                sessions={computed.sessions.map((sObj) => ({
-                  slot: sObj.slot,
-                  orderNum: sObj.orderNum,
-                  dateISO: sObj.entry?.dateISO ?? sObj.slot.specificDateISO,
-                  durationMins: sObj.durationMins,
-                  loggedMins: sObj.entry?.loggedMins ?? 0,
-                  isQueued: sObj.isQueued,
-                  isDone: sObj.isDone,
-                  status: sObj.isDone
-                    ? 'completed'
-                    : sObj.entry?.status === 'partial'
-                      ? 'partial'
-                      : sObj.entry?.status === 'overdue'
-                        ? 'overdue'
-                        : sObj.isQueued
-                          ? 'queued'
-                          : 'upcoming',
-                }))}
+                sessions={computed.sessions.map((sObj) => {
+                  const sInfo = seasonLabelMap.get(sObj.slot.id);
+                  return {
+                    slot: sObj.slot,
+                    orderNum: sObj.orderNum,
+                    dateISO: sObj.entry?.dateISO ?? sObj.slot.specificDateISO,
+                    durationMins: sObj.durationMins,
+                    loggedMins: sObj.entry?.loggedMins ?? 0,
+                    isQueued: sObj.isQueued,
+                    isDone: sObj.isDone,
+                    status: sObj.isDone
+                      ? 'completed'
+                      : sObj.entry?.status === 'partial'
+                        ? 'partial'
+                        : sObj.entry?.status === 'overdue'
+                          ? 'overdue'
+                          : sObj.isQueued
+                            ? 'queued'
+                            : 'upcoming',
+                    seasonId: sInfo?.season.id,
+                    seasonNumber: sInfo?.seasonNumber,
+                    seasonTitle: sInfo?.season.title,
+                    seasonSessionIndex: sInfo?.seasonSessionIndex,
+                    seasonColor: sInfo?.season.colorTheme || seriesAccentHex,
+                  };
+                })}
                 todayISO={todayISO}
                 accentHex={seriesAccentHex}
                 onSelectSessionInList={(slotId) => {
+                  const hit = computed.sessions.find((s) => s.slot.id === slotId);
+                  if (hit?.slot.seasonId && collapsedSeasonIds[hit.slot.seasonId]) {
+                    setCollapsedSeasonIds((prev) => ({ ...prev, [hit.slot.seasonId!]: false }));
+                  }
                   setSessionsViewMode('list');
                   setSelectedSessionId(slotId);
                   scheduleTimeout(() => {
@@ -1938,9 +2095,12 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                 onSuggestSlot={onSuggestSlot}
                 onManualSlot={onManualSlot}
               />
-            ) : (
-            <div className="space-y-2.5">
-              {computed.sessions.map((sObj, idx) => {
+            ) : (() => {
+              const renderSessionCard = (
+                sObj: (typeof computed.sessions)[number],
+                idx: number,
+                seasonDisplayNum?: number,
+              ) => {
                 const {
                   slot,
                   orderNum,
@@ -2024,7 +2184,18 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                       style={{ backgroundColor: accentBarColor }}
                     />
 
-                    {/* Session Card Header */}
+                    {/* Session Card Header (Swipe right = Done/Undo, left = Queue) */}
+                    <SwipeableSessionRow
+                      isDone={isDone}
+                      disabled={isSelected || Boolean(draggingSessionId) || Boolean(draggingChecklistItem)}
+                      onSwipeComplete={() => handleSafeCompleteSession(slot, blockers)}
+                      onSwipeQueue={
+                        !isDone && !isQueued && onUnscheduleSlot
+                          ? () => onUnscheduleSlot(slot.id)
+                          : undefined
+                      }
+                      className="rounded-none"
+                    >
                     <div className="space-y-2.5 p-3.5 pl-4 sm:p-4 sm:pl-5">
                       {/* Row 1: Identity + Status + Expand Chevron */}
                       <div className="flex items-center gap-2">
@@ -2055,7 +2226,13 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                                   : 'border-blue-500/35 bg-white/40 text-[#07142B] dark:border-sky-300/30 dark:bg-sky-950/40 dark:text-white'
                           }`}
                         >
-                          {isDone ? <Check className="h-4 w-4 stroke-[3]" /> : `S${orderNum}`}
+                          {isDone ? (
+                            <Check className="h-4 w-4 stroke-[3]" />
+                          ) : seasonDisplayNum !== undefined ? (
+                            seasonDisplayNum
+                          ) : (
+                            `S${orderNum}`
+                          )}
                         </button>
 
                         <button
@@ -2085,6 +2262,17 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                           </div>
 
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#0B234A]/72 dark:text-sky-200/75">
+                            {seasonDisplayNum !== undefined && (
+                              <>
+                                <span
+                                  className="font-bold"
+                                  style={{ color: accentBarColor }}
+                                >
+                                  Session {seasonDisplayNum}
+                                </span>
+                                <span className="opacity-35">·</span>
+                              </>
+                            )}
                             <span className={`font-bold ${kindMeta.badgeText}`}>
                               {formatSessionKindLabel(slot)}
                             </span>
@@ -2236,6 +2424,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                         </div>
                       )}
                     </div>
+                    </SwipeableSessionRow>
 
                     {/* Expanded Full Session Editor */}
                     <LiquidAccordion open={isSelected}>
@@ -2514,7 +2703,13 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                         {/* Session Tasks & Nested Sub-tasks (drag-to-move between sessions) */}
                         <div className="space-y-2 border-t border-white/30 pt-2.5 dark:border-sky-300/15">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
-                            <span>Tasks &amp; Sub-tasks (drag grip to another session)</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>Tasks &amp; Sub-tasks</span>
+                              <InfoTip
+                                title="Tasks & Sub-tasks"
+                                text="Drag the grip handle on any task or sub-task to move it directly into another session."
+                              />
+                            </span>
                             <div className="flex items-center gap-2">
                               {doneCount > 0 && (
                                 <button
@@ -2858,7 +3053,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                             );
                           })() : (
                             <p className="text-xs text-[#0B234A]/65 dark:text-sky-200/70">
-                              No tasks in this session yet (e.g., 1-9 questions physics, then add Q1-Q9 sub-tasks).
+                              No tasks in this session yet.
                             </p>
                           )}
 
@@ -2905,6 +3100,34 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                           placeholder="Session notes (e.g., timestamps, tute pages, weak spots)..."
                           className="ios-glass-control min-h-[38px] w-full rounded-full px-4 text-xs placeholder:text-[#0B234A]/45 focus:outline-none dark:placeholder:text-sky-200/45"
                         />
+
+                        {/* Optional Season Move Picker */}
+                        {hasSeasons && onUpdateSlot && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span className="text-[10.5px] font-bold uppercase tracking-wide text-[#0B234A]/55 dark:text-sky-200/60">
+                              Season:
+                            </span>
+                            {seasons.map((sn) => {
+                              const active = slot.seasonId === sn.id;
+                              const snColor = sn.colorTheme || seriesAccentHex;
+                              return (
+                                <button
+                                  key={`mv-sn-${sn.id}`}
+                                  type="button"
+                                  onClick={() => handleMoveSessionToSeason(slot, sn.id)}
+                                  style={active ? { backgroundColor: snColor } : undefined}
+                                  className={`min-h-[28px] rounded-full px-2.5 text-[10.5px] font-bold transition-colors ${
+                                    active
+                                      ? 'text-white shadow-sm'
+                                      : 'ios-glass-control text-[#0B234A]/80 dark:text-sky-100'
+                                  }`}
+                                >
+                                  {sn.title}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
 
                         {/* Reorder / Fuse / Split / Detach / Remove Controls (#6) */}
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
@@ -2981,9 +3204,213 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                     </LiquidAccordion>
                   </div>
                 );
-              })}
-            </div>
-            )}
+              };
+
+              if (!hasSeasons) {
+                return (
+                  <div className="space-y-2.5">
+                    {computed.sessions.map((sObj, idx) => renderSessionCard(sObj, idx))}
+                  </div>
+                );
+              }
+
+              const unassignedSessions = computed.sessions
+                .map((sObj, idx) => ({ sObj, idx }))
+                .filter(({ sObj }) => !sObj.slot.seasonId || !seasonById.has(sObj.slot.seasonId));
+
+              return (
+                <div className="space-y-3">
+                  {seasons.map((season, sArrIdx) => {
+                    const seasonColor = season.colorTheme || seriesAccentHex;
+                    const seasonSessions = computed.sessions
+                      .map((sObj, idx) => ({ sObj, idx }))
+                      .filter(({ sObj }) => sObj.slot.seasonId === season.id);
+                    const doneCnt = seasonSessions.filter(({ sObj }) => sObj.isDone).length;
+                    const queuedOrders = seasonSessions
+                      .filter(({ sObj }) => sObj.isQueued && !sObj.isDone)
+                      .map(({ sObj }) => sObj.orderNum);
+                    const pct =
+                      seasonSessions.length > 0
+                        ? Math.round((doneCnt / seasonSessions.length) * 100)
+                        : 0;
+                    const isCollapsed = Boolean(collapsedSeasonIds[season.id]);
+                    const focusedUnit = season.unitId ? findSyllabusUnit(season.unitId) : null;
+
+                    return (
+                      <div
+                        key={season.id}
+                        className="ios-glass overflow-hidden rounded-[28px] border shadow-sm"
+                        style={{
+                          borderColor: hexToRgba(seasonColor, 0.36),
+                        }}
+                      >
+                        {/* Collapsible Season Header */}
+                        <div className="flex items-center gap-2 p-3 sm:p-3.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              haptics.tick();
+                              setCollapsedSeasonIds((prev) => ({
+                                ...prev,
+                                [season.id]: !prev[season.id],
+                              }));
+                            }}
+                            aria-expanded={!isCollapsed}
+                            className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                          >
+                            <span
+                              className="h-8 w-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: seasonColor }}
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="truncate text-sm font-extrabold tracking-tight text-[#07142B] dark:text-white">
+                                  {season.title}
+                                </span>
+                                {focusedUnit && (
+                                  <span
+                                    className="rounded-full px-2 py-0.5 text-[9.5px] font-bold"
+                                    style={{
+                                      backgroundColor: hexToRgba(seasonColor, 0.16),
+                                      color: seasonColor,
+                                    }}
+                                  >
+                                    {focusedUnit.code}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-1 flex items-center gap-2">
+                                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[#0B234A]/10 dark:bg-white/15">
+                                  <div
+                                    className="h-full rounded-full transition-all duration-300"
+                                    style={{
+                                      width: `${pct}%`,
+                                      backgroundColor: pct === 100 ? '#10B981' : seasonColor,
+                                    }}
+                                  />
+                                </div>
+                                <span className="tabular-nums text-[10.5px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+                                  {seasonSessions.length === 0
+                                    ? 'No sessions yet'
+                                    : `${doneCnt}/${seasonSessions.length} done${
+                                        queuedOrders.length > 0 ? ` · ${queuedOrders.length} queued` : ''
+                                      }`}
+                                </span>
+                              </div>
+                            </div>
+                          </button>
+
+                          {/* Info Button next to Season */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              haptics.tick();
+                              setSeasonInfoId(season.id);
+                            }}
+                            aria-label={`${season.title} details`}
+                            title="Season details & settings"
+                            className="ios-glass-control tactile-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#0B234A]/80 dark:text-sky-100"
+                          >
+                            <Info className="h-4 w-4" />
+                          </button>
+
+                          {/* Collapse / Expand Chevron */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              haptics.tick();
+                              setCollapsedSeasonIds((prev) => ({
+                                ...prev,
+                                [season.id]: !prev[season.id],
+                              }));
+                            }}
+                            aria-label={isCollapsed ? `Expand ${season.title}` : `Collapse ${season.title}`}
+                            className="ios-glass-control tactile-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#0B234A]/75 dark:text-sky-200/80"
+                          >
+                            {isCollapsed ? (
+                              <ChevronDown className="h-4 w-4" />
+                            ) : (
+                              <ChevronUp className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+
+                        <LiquidAccordion open={!isCollapsed}>
+                          <div className="space-y-2.5 border-t border-white/40 px-2.5 pb-3 pt-2.5 dark:border-sky-300/15 sm:px-3">
+                            {seasonSessions.length === 0 ? (
+                              <p className="rounded-2xl border border-dashed border-[#0B234A]/18 px-3 py-3 text-center text-xs text-[#0B234A]/65 dark:border-sky-300/20 dark:text-sky-200/70">
+                                Empty season — tap “+ Session” below to add Session 1 to Season {sArrIdx + 1}.
+                              </p>
+                            ) : (
+                              seasonSessions.map(({ sObj, idx }, localIdx) =>
+                                renderSessionCard(sObj, idx, localIdx + 1),
+                              )
+                            )}
+
+                            {/* Season Footer Actions */}
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {onAddSlot && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleAddMixedSession(
+                                      'study',
+                                      task.defaultSessionMins || 60,
+                                      undefined,
+                                      season.id,
+                                    )
+                                  }
+                                  className="ios-glass-control tactile-press inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold"
+                                >
+                                  <Plus className="h-3.5 w-3.5" />
+                                  <span>Add Session {seasonSessions.length + 1}</span>
+                                </button>
+                              )}
+                              {task.status === 'active' &&
+                                onSuggestAllOpenDays &&
+                                queuedOrders.length > 0 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      haptics.tap();
+                                      if (queuedOrders.length === 1) {
+                                        const one = seasonSessions.find(
+                                          ({ sObj }) => sObj.orderNum === queuedOrders[0],
+                                        )?.sObj;
+                                        onSuggestSlot(task, queuedOrders[0], one?.slot);
+                                      } else {
+                                        onSuggestAllOpenDays(task, queuedOrders);
+                                      }
+                                    }}
+                                    className="ios-glass-control tactile-press inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-blue-700 dark:text-cyan-300"
+                                  >
+                                    <Sparkles className="h-3 w-3" />
+                                    <span>
+                                      Auto-Fit {queuedOrders.length} in {season.title}
+                                    </span>
+                                  </button>
+                                )}
+                            </div>
+                          </div>
+                        </LiquidAccordion>
+                      </div>
+                    );
+                  })}
+
+                  {/* Unassigned Sessions (if any exist without a seasonId) */}
+                  {unassignedSessions.length > 0 && (
+                    <div className="ios-glass rounded-[26px] border border-dashed border-[#0B234A]/25 p-3 dark:border-sky-300/25">
+                      <p className="mb-2 px-1 text-xs font-bold text-[#0B234A]/70 dark:text-sky-200/75">
+                        Unassigned Sessions ({unassignedSessions.length})
+                      </p>
+                      <div className="space-y-2.5">
+                        {unassignedSessions.map(({ sObj, idx }) => renderSessionCard(sObj, idx))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Mixed-Mode Chemistry Quick-Add Strip (#Solution for adding Revision/Study/Questions inside any Series) */}
             {onAddSlot && (
@@ -3758,6 +4185,297 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
         )}
       </CrystalSheet>
 
+      {/* Season Info & Settings Sheet (v8.1.0) */}
+      <CrystalSheet
+        open={seasonInfoId !== null && Boolean(seasonById.get(seasonInfoId))}
+        onClose={() => setSeasonInfoId(null)}
+        zIndexClass="z-[74]"
+        maxWidthClass="max-w-sm"
+      >
+        {(() => {
+          const activeSeason = seasonInfoId ? seasonById.get(seasonInfoId) : undefined;
+          if (!activeSeason) return null;
+          const sColor = activeSeason.colorTheme || seriesAccentHex;
+          const sSessions = computed.sessions.filter((s) => s.slot.seasonId === activeSeason.id);
+          const sTotal = sSessions.length;
+          const sDone = sSessions.filter((s) => s.isDone).length;
+          const sQueued = sSessions.filter((s) => s.isQueued && !s.isDone).length;
+          const sScheduled = sTotal - sQueued;
+          const sPlannedMins = sSessions.reduce((acc, s) => acc + s.durationMins, 0);
+          const sLoggedMins = sSessions.reduce(
+            (acc, s) => acc + (s.isDone ? s.durationMins : s.entry?.loggedMins ?? 0),
+            0,
+          );
+          const sDates = sSessions
+            .map((s) => s.entry?.dateISO ?? s.slot.specificDateISO)
+            .filter((d): d is string => Boolean(d))
+            .sort();
+          const sPct = sTotal > 0 ? Math.round((sDone / sTotal) * 100) : 0;
+          const subjectUnits = SYLLABUS_UNITS[task.subject] ?? [];
+          const sQueuedOrders = sSessions
+            .filter((s) => s.isQueued && !s.isDone)
+            .map((s) => s.orderNum);
+
+          return (
+            <div className="space-y-3.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full"
+                      style={{ backgroundColor: sColor }}
+                    />
+                    <h3 className="truncate text-base font-extrabold text-[#07142B] dark:text-white">
+                      {activeSeason.title}
+                    </h3>
+                  </div>
+                  <p className="mt-0.5 text-[11px] font-medium text-[#0B234A]/68 dark:text-sky-200/72">
+                    Season details, focused unit &amp; progress
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSeasonInfoId(null)}
+                  aria-label="Close season info"
+                  className="ios-glass-control inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Season Stats Grid */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="ios-glass-control rounded-2xl p-2.5 text-center">
+                  <p className="tabular-nums text-lg font-extrabold" style={{ color: sColor }}>
+                    {sTotal}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Sessions ({sDone} done)
+                  </p>
+                </div>
+                <div className="ios-glass-control rounded-2xl p-2.5 text-center">
+                  <p className="tabular-nums text-lg font-extrabold text-[#07142B] dark:text-white">
+                    {sScheduled}/{sTotal}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Scheduled ({sQueued} queued)
+                  </p>
+                </div>
+                <div className="ios-glass-control rounded-2xl p-2.5 text-center">
+                  <p className="tabular-nums text-sm font-extrabold text-[#07142B] dark:text-white">
+                    {formatDuration(sPlannedMins)}
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Planned Time
+                  </p>
+                </div>
+                <div className="ios-glass-control rounded-2xl p-2.5 text-center">
+                  <p className="tabular-nums text-sm font-extrabold text-emerald-600 dark:text-emerald-300">
+                    {formatDuration(sLoggedMins)} ({sPct}%)
+                  </p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Completed
+                  </p>
+                </div>
+              </div>
+
+              {/* Date Range */}
+              <div className="ios-glass-control flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs">
+                <span className="font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
+                  Date Span
+                </span>
+                <span className="tabular-nums font-bold text-[#07142B] dark:text-white">
+                  {sDates.length === 0
+                    ? 'Not scheduled yet'
+                    : sDates[0] === sDates[sDates.length - 1]
+                      ? formatShortDateISO(sDates[0])
+                      : `${formatShortDateISO(sDates[0])} → ${formatShortDateISO(sDates[sDates.length - 1])}`}
+                </span>
+              </div>
+
+              {/* Editable Title & Focus Goal */}
+              <div className="space-y-2">
+                <div>
+                  <label className="block text-[10.5px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Season Title
+                  </label>
+                  <input
+                    type="text"
+                    value={activeSeason.title}
+                    onChange={(e) =>
+                      handleUpdateSeason({ ...activeSeason, title: e.target.value })
+                    }
+                    className="ios-glass-control mt-1 min-h-[38px] w-full rounded-full px-3.5 text-xs font-semibold focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Focus Goal
+                  </label>
+                  <input
+                    type="text"
+                    value={activeSeason.subtitle ?? ''}
+                    onChange={(e) =>
+                      handleUpdateSeason({
+                        ...activeSeason,
+                        subtitle: e.target.value || undefined,
+                      })
+                    }
+                    placeholder="Goal for this season..."
+                    className="ios-glass-control mt-1 min-h-[38px] w-full rounded-full px-3.5 text-xs placeholder:text-[#0B234A]/45 focus:outline-none dark:placeholder:text-sky-200/45"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Focused Unit
+                  </label>
+                  <select
+                    value={activeSeason.unitId ?? ''}
+                    onChange={(e) =>
+                      handleUpdateSeason({
+                        ...activeSeason,
+                        unitId: e.target.value || undefined,
+                      })
+                    }
+                    className="ios-glass-control mt-1 min-h-[38px] w-full rounded-full px-3.5 text-xs font-semibold focus:outline-none"
+                  >
+                    <option value="">No specific unit</option>
+                    {subjectUnits.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.code} · {u.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold uppercase tracking-wide text-[#0B234A]/60 dark:text-sky-200/65">
+                    Season Color
+                  </label>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {SERIES_COLOR_SWATCHES.map((hex) => {
+                      const picked = (activeSeason.colorTheme || seriesAccentHex) === hex;
+                      return (
+                        <button
+                          key={`sn-clr-${hex}`}
+                          type="button"
+                          onClick={() => {
+                            haptics.tick();
+                            handleUpdateSeason({ ...activeSeason, colorTheme: hex });
+                          }}
+                          style={{ backgroundColor: hex }}
+                          aria-label={`Set season color ${hex}`}
+                          className={`h-7 w-7 rounded-full transition-transform ${
+                            picked ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-slate-900/20' : ''
+                          }`}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {task.status === 'active' &&
+                  onSuggestAllOpenDays &&
+                  sQueuedOrders.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setSeasonInfoId(null);
+                        if (sQueuedOrders.length === 1) {
+                          const one = sSessions.find((x) => x.orderNum === sQueuedOrders[0]);
+                          onSuggestSlot(task, sQueuedOrders[0], one?.slot);
+                        } else {
+                          onSuggestAllOpenDays(task, sQueuedOrders);
+                        }
+                      }}
+                      className="tactile-press inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full bg-blue-600 px-3.5 text-xs font-bold text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>Auto-Fit {sQueuedOrders.length}</span>
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tap();
+                    setSeasonDeleteTarget(activeSeason);
+                  }}
+                  className="tactile-press inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-full bg-rose-500/15 px-3.5 text-xs font-bold text-rose-700 dark:bg-rose-500/22 dark:text-rose-200"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>Delete Season</span>
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </CrystalSheet>
+
+      {/* Delete Season Confirmation Sheet (v8.1.0) */}
+      <CrystalSheet
+        open={seasonDeleteTarget !== null}
+        onClose={() => setSeasonDeleteTarget(null)}
+        zIndexClass="z-[78]"
+        maxWidthClass="max-w-sm"
+      >
+        {seasonDeleteTarget && (() => {
+          const count = computed.sessions.filter(
+            (s) => s.slot.seasonId === seasonDeleteTarget.id,
+          ).length;
+          return (
+            <div className="space-y-3">
+              <h3 className="text-base font-extrabold text-[#07142B] dark:text-white">
+                Delete {seasonDeleteTarget.title}?
+              </h3>
+              <p className="text-xs leading-relaxed text-[#0B234A]/75 dark:text-sky-200/80">
+                {count > 0
+                  ? `This season has ${count} session${count === 1 ? '' : 's'}. Do you want to delete those sessions too, or keep them in the normal series & sessions structure?`
+                  : 'This season is empty and will be removed.'}
+              </p>
+              <div className="space-y-2 pt-1">
+                {count > 0 ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSeasonWithSessions(seasonDeleteTarget)}
+                      className="tactile-press flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-bold text-white shadow-sm"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Yes, Delete Season &amp; {count} Session{count === 1 ? '' : 's'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSeasonKeepSessions(seasonDeleteTarget)}
+                      className="ios-glass-control tactile-press flex min-h-[42px] w-full items-center justify-center rounded-full px-4 text-xs font-bold text-[#07142B] dark:text-white"
+                    >
+                      No, Keep Sessions (Normal Structure)
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSeasonKeepSessions(seasonDeleteTarget)}
+                    className="tactile-press flex min-h-[42px] w-full items-center justify-center rounded-full bg-rose-600 px-4 text-xs font-bold text-white shadow-sm"
+                  >
+                    Delete Empty Season
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSeasonDeleteTarget(null)}
+                  className="flex min-h-[38px] w-full items-center justify-center rounded-full text-xs font-semibold text-[#0B234A]/65 dark:text-sky-200/70"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </CrystalSheet>
+
       {/* Floating Drag Ghost Pill when dragging task/subtask */}
       {draggingChecklistItem && dragPointerPos && (
         <div
@@ -4046,7 +4764,13 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
             >
               <CalendarPlus className="h-4 w-4 shrink-0" />
               <span className="truncate">
-                Schedule S{targetScheduleSession.orderNum} · {formatDuration(targetScheduleSession.durationMins)}
+                {(() => {
+                  const info = seasonLabelMap.get(targetScheduleSession.slot.id);
+                  const lbl = info
+                    ? `S${info.seasonNumber} · Session ${info.seasonSessionIndex}`
+                    : `S${targetScheduleSession.orderNum}`;
+                  return `Schedule ${lbl} · ${formatDuration(targetScheduleSession.durationMins)}`;
+                })()}
               </span>
             </button>
           )}

@@ -752,7 +752,7 @@ export const PapersView = memo(function PapersView({
             </p>
           ) : (
             <p className="mt-1.5 text-[11px] text-[#0B234A]/65 dark:text-sky-200/75">
-              Tag weak units inside papers to track recurring mistake hotspots across mocks.
+              No weak units tagged yet.
             </p>
           )}
         </section>
@@ -1090,7 +1090,7 @@ export const PapersView = memo(function PapersView({
             </div>
             <div>
               <label className="block text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
-                Note (Optional)
+                Note
               </label>
               <input
                 type="text"

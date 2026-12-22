@@ -17,6 +17,7 @@ import {
 } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import { formatDuration, formatTime12h } from '../utils/timeUtils';
+import { InfoTip } from './FluidControls';
 import { StatusPill, UnifiedStatusKind } from './SeriesSessionPrimitives';
 
 export interface SeriesCalendarSessionItem {
@@ -28,6 +29,11 @@ export interface SeriesCalendarSessionItem {
   isQueued: boolean;
   isDone: boolean;
   status: 'completed' | 'partial' | 'overdue' | 'upcoming' | 'queued';
+  seasonId?: string;
+  seasonNumber?: number;
+  seasonTitle?: string;
+  seasonSessionIndex?: number;
+  seasonColor?: string;
 }
 
 interface SeriesCalendarCardProps {
@@ -103,27 +109,54 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
   );
   const [selectedDateISO, setSelectedDateISO] = useState<string>(initialDateISO);
 
+  const [seasonFilterId, setSeasonFilterId] = useState<string>('all');
+
   useEffect(() => {
     const d = parseISODateLocal(initialDateISO);
     setViewYear(d.getFullYear());
     setViewMonth(d.getMonth());
     setSelectedDateISO(initialDateISO);
+    setSeasonFilterId('all');
   }, [task.id]);
+
+  const seasonOptions = useMemo(() => {
+    const map = new Map<string, { id: string; num: number; title: string; color: string }>();
+    for (const s of sessions) {
+      if (!s.seasonId || !s.seasonNumber) continue;
+      if (!map.has(s.seasonId)) {
+        map.set(s.seasonId, {
+          id: s.seasonId,
+          num: s.seasonNumber,
+          title: s.seasonTitle || `Season ${s.seasonNumber}`,
+          color: s.seasonColor || accentHex,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.num - b.num);
+  }, [sessions, accentHex]);
+
+  const visibleSessions = useMemo(
+    () =>
+      seasonFilterId === 'all' || seasonOptions.length === 0
+        ? sessions
+        : sessions.filter((s) => s.seasonId === seasonFilterId),
+    [sessions, seasonFilterId, seasonOptions.length],
+  );
 
   const sessionsByDate = useMemo(() => {
     const map = new Map<string, SeriesCalendarSessionItem[]>();
-    for (const s of sessions) {
+    for (const s of visibleSessions) {
       if (s.isQueued || !s.dateISO) continue;
       const list = map.get(s.dateISO) ?? [];
       list.push(s);
       map.set(s.dateISO, list);
     }
     return map;
-  }, [sessions]);
+  }, [visibleSessions]);
 
   const queuedSessions = useMemo(
-    () => sessions.filter((s) => s.isQueued && !s.isDone),
-    [sessions],
+    () => visibleSessions.filter((s) => s.isQueued && !s.isDone),
+    [visibleSessions],
   );
   const nextQueued = queuedSessions[0] ?? null;
 
@@ -236,6 +269,53 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
           </div>
         </div>
 
+        {/* Optional Season Filter Strip */}
+        {seasonOptions.length > 0 && (
+          <div className="relative z-10 mt-3 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tick();
+                setSeasonFilterId('all');
+              }}
+              className={`min-h-[28px] rounded-full px-3 text-[10.5px] font-bold transition-colors ${
+                seasonFilterId === 'all'
+                  ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                  : 'ios-glass-control text-[#0B234A]/75 dark:text-sky-200/80'
+              }`}
+            >
+              All Seasons
+            </button>
+            {seasonOptions.map((opt) => {
+              const active = seasonFilterId === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    haptics.tick();
+                    setSeasonFilterId(opt.id);
+                  }}
+                  style={active ? { backgroundColor: opt.color } : undefined}
+                  className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-full px-3 text-[10.5px] font-bold transition-colors ${
+                    active
+                      ? 'text-white shadow-sm'
+                      : 'ios-glass-control text-[#0B234A]/80 dark:text-sky-100'
+                  }`}
+                >
+                  {!active && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: opt.color }}
+                    />
+                  )}
+                  <span className="max-w-[120px] truncate">{opt.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Weekday Labels */}
         <div className="relative z-10 mt-4 grid grid-cols-7 gap-1.5 text-center">
           {WEEKDAY_LABELS.map((wd) => (
@@ -328,14 +408,18 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                           ? '#F43F5E'
                           : item.status === 'partial'
                             ? '#F59E0B'
-                            : accentHex;
+                            : item.seasonColor || accentHex;
+                      const pillText =
+                        item.seasonNumber && item.seasonSessionIndex
+                          ? `S${item.seasonNumber}·${item.seasonSessionIndex}`
+                          : `S${item.orderNum}`;
                       return (
                         <span
                           key={item.slot.id}
                           style={{ backgroundColor: badgeBg }}
-                          className="inline-flex h-[15px] min-w-[24px] items-center justify-center rounded-full px-1 text-[9.5px] font-bold leading-none text-white shadow-xs"
+                          className="inline-flex h-[15px] min-w-[24px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white shadow-xs"
                         >
-                          S{item.orderNum}
+                          {pillText}
                         </span>
                       );
                     })}
@@ -405,7 +489,7 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
         {selectedSessions.length > 0 ? (
           <div className="mt-3 space-y-2.5">
             {selectedSessions.map((item) => {
-              const barColor = item.slot.accentColorOverride || accentHex;
+              const barColor = item.slot.accentColorOverride || item.seasonColor || accentHex;
               const pillStatus: UnifiedStatusKind = item.isDone
                 ? 'completed'
                 : item.status === 'partial'
@@ -413,6 +497,10 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                   : item.status === 'overdue'
                     ? 'overdue'
                     : 'upcoming';
+              const sessionHeading =
+                item.seasonTitle && item.seasonSessionIndex
+                  ? `${item.seasonTitle} · Session ${item.seasonSessionIndex}`
+                  : `Session ${item.orderNum}`;
               return (
                 <div
                   key={item.slot.id}
@@ -430,7 +518,7 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                           className="text-xs font-extrabold tabular-nums"
                           style={{ color: item.isDone ? '#10B981' : barColor }}
                         >
-                          Session {item.orderNum}
+                          {sessionHeading}
                         </span>
                         <StatusPill status={pillStatus} />
                       </div>
@@ -504,13 +592,19 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
             })}
           </div>
         ) : (
-          <div className="mt-3 rounded-[20px] border border-dashed border-white/60 bg-white/20 p-4 text-center text-xs text-[#0B234A]/70 dark:border-sky-300/20 dark:bg-sky-950/20 dark:text-sky-200/75">
-            No sessions are booked on this date yet. Tap below to schedule your next queued session here.
+          <div className="mt-3 rounded-[20px] border border-dashed border-white/60 bg-white/20 p-3.5 text-center text-xs text-[#0B234A]/70 dark:border-sky-300/20 dark:bg-sky-950/20 dark:text-sky-200/75">
+            No sessions on this date.
           </div>
         )}
 
         {/* Quick Schedule CTA onto Selected Date */}
-        {task.status === 'active' && nextQueued && (
+        {task.status === 'active' && nextQueued && (() => {
+          const nextLbl =
+            nextQueued.seasonNumber && nextQueued.seasonSessionIndex
+              ? `S${nextQueued.seasonNumber} · Session ${nextQueued.seasonSessionIndex}`
+              : `S${nextQueued.orderNum}`;
+          const nextBtnColor = nextQueued.seasonColor || accentHex;
+          return (
           <div className="mt-3.5 flex flex-wrap items-center gap-2">
             {onManualSlot && (
               <button
@@ -519,12 +613,12 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                   haptics.tap();
                   onManualSlot(task, nextQueued.orderNum, nextQueued.slot, selectedDateISO);
                 }}
-                style={{ backgroundColor: accentHex }}
+                style={{ backgroundColor: nextBtnColor }}
                 className="tactile-press inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-bold text-white shadow-md"
               >
                 <CalendarPlus className="h-4 w-4 shrink-0" />
                 <span className="truncate">
-                  Schedule S{nextQueued.orderNum} ({formatDuration(nextQueued.durationMins)}) on {formatShortDateISO(selectedDateISO)}
+                  Schedule {nextLbl} ({formatDuration(nextQueued.durationMins)}) on {formatShortDateISO(selectedDateISO)}
                 </span>
               </button>
             )}
@@ -538,26 +632,33 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                 className="ios-glass-control tactile-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-blue-700 dark:text-cyan-300"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>Auto-Fit S{nextQueued.orderNum}</span>
+                <span>Auto-Fit {nextLbl}</span>
               </button>
             )}
           </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* Queued Unscheduled Sessions Pill Strip */}
       {queuedSessions.length > 0 && (
         <div className="ios-glass rounded-[24px] border border-white/55 p-3.5 dark:border-sky-300/18">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-[#0B234A]/65 dark:text-sky-200/70">
-              Queued Unscheduled ({queuedSessions.length})
-            </span>
-            <span className="text-[10px] text-[#0B234A]/55 dark:text-sky-200/60">
-              Tap any to place on {formatShortDateISO(selectedDateISO)}
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#0B234A]/65 dark:text-sky-200/70">
+              <span>Queued ({queuedSessions.length})</span>
+              <InfoTip
+                title="Queued Sessions"
+                text={`Tap any queued session to schedule it on ${formatShortDateISO(selectedDateISO)}.`}
+              />
             </span>
           </div>
           <div className="mt-2 flex flex-wrap gap-1.5">
-            {queuedSessions.map((q) => (
+            {queuedSessions.map((q) => {
+              const qLbl =
+                q.seasonNumber && q.seasonSessionIndex
+                  ? `S${q.seasonNumber}·${q.seasonSessionIndex}`
+                  : `S${q.orderNum}`;
+              return (
               <button
                 key={q.slot.id}
                 type="button"
@@ -571,13 +672,14 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                 }}
                 className="ios-glass-control tactile-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#07142B] dark:text-sky-100"
               >
-                <span className="font-extrabold" style={{ color: accentHex }}>
-                  S{q.orderNum}
+                <span className="font-extrabold" style={{ color: q.seasonColor || accentHex }}>
+                  {qLbl}
                 </span>
                 <span className="max-w-[140px] truncate">{q.slot.title}</span>
                 <span className="text-[10px] opacity-75">({formatDuration(q.durationMins)})</span>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

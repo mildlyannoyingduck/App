@@ -44,7 +44,7 @@ import { haptics } from '../utils/haptics';
 import { suggestMultiSessionPlan } from '../utils/schedulerEngine';
 import { formatDuration, formatTime12h, getEffectiveDurationMinutes } from '../utils/timeUtils';
 import { ACADEMIC_PAYOUTS_USD } from '../utils/wealthEngine';
-import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { SmartSlotPickerPayload } from './SmartSlotPickerSheet';
 
 interface MissedViewProps {
@@ -667,15 +667,18 @@ export const MissedView = memo(function MissedView({
       <div key={`${statusTab}-${catFilter}-${subjectFilter}`} className="animate-panel-in">
       {visibleItems.length === 0 ? (
         <section className="ios-glass mt-4 flex flex-col items-center justify-center rounded-[34px] px-6 py-12 text-center">
-          <PlaySquare className="h-8 w-8 text-blue-600 dark:text-sky-300" />
-          <p className="mt-3 text-sm font-semibold text-[#07142B] dark:text-white">
-            {statusTab === 'covered'
-              ? 'No covered items yet'
-              : 'All caught up on missed recordings & homework'}
-          </p>
-          <p className="mt-1 max-w-sm text-xs text-[#0B234A]/70 dark:text-sky-200/75">
-            Whenever you miss a recording or get extra homework, add it here with its deadline and urgency to drop sessions straight into your open week gaps.
-          </p>
+          <PlaySquare className="empty-float-breathe h-8 w-8 text-blue-600 dark:text-sky-300" />
+          <div className="mt-3 flex items-center justify-center gap-1.5">
+            <p className="text-sm font-semibold text-[#07142B] dark:text-white">
+              {statusTab === 'covered'
+                ? 'No covered items yet'
+                : 'All caught up'}
+            </p>
+            <InfoTip
+              title="Missed Queue"
+              text="Add missed recordings or extra homework with a deadline and urgency to place them straight into open gaps in your week."
+            />
+          </div>
           {statusTab === 'active' && (
             <div className="mt-4 flex items-center gap-2">
               <button
@@ -1016,7 +1019,7 @@ export const MissedView = memo(function MissedView({
           {(SYLLABUS_UNITS[draftSubject] ?? []).length > 0 && (
             <div>
               <label className="block text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                Syllabus Unit (Optional)
+                Syllabus Unit
               </label>
               <select
                 value={draftUnitId}

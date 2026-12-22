@@ -16,7 +16,7 @@ import {
 } from '../native/thisWeekBridge';
 import { NativePermissionStatus } from '../types';
 import { haptics } from '../utils/haptics';
-import { CrystalSheet } from './FluidControls';
+import { CrystalSheet, InfoTip } from './FluidControls';
 import pkg from '../../package.json';
 
 interface PermissionsSheetProps {
@@ -291,13 +291,11 @@ export function PermissionsSheet({
                     <Icon className="h-4 w-4" />
                   )}
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-[#07142B] dark:text-white">
+                <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <p className="truncate text-xs font-semibold text-[#07142B] dark:text-white">
                     {item.title}
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-[#0B234A]/70 dark:text-sky-200/75">
-                    {item.desc}
-                  </p>
+                  <InfoTip title={item.title} text={item.desc} />
                 </div>
               </div>
 

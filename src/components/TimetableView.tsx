@@ -98,6 +98,7 @@ import {
   toggleParentChecklistItem,
   toggleSubtaskItem,
 } from '../utils/checklistUtils';
+import { buildSeasonSlotLabelMap, formatSeasonSessionShort } from '../utils/seasonUtils';
 import {
   computePhysicalTravelVisuals,
   getNextDayOfWeek,
@@ -124,7 +125,7 @@ import {
   CrystalWandIcon,
   CustomGlyphIcon,
 } from './CrystalIcons';
-import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { GlassTimePicker } from './GlassTimePicker';
 
 import { getSessionIconGlyph, StatusPill } from './SeriesSessionPrimitives';
@@ -294,6 +295,26 @@ export const TimetableView = memo(function TimetableView({
     tasks.forEach((t) => map.set(t.id, t));
     return map;
   }, [tasks]);
+
+  const seasonLabelBySlotId = useMemo(() => {
+    const merged = new Map<string, ReturnType<typeof formatSeasonSessionShort>>();
+    const grouped = new Map<string, TimetableSlot[]>();
+    for (const s of slots) {
+      if (!s.linkedTaskId || !s.seasonId) continue;
+      const list = grouped.get(s.linkedTaskId) ?? [];
+      list.push(s);
+      grouped.set(s.linkedTaskId, list);
+    }
+    grouped.forEach((taskSlots, taskId) => {
+      const t = taskById.get(taskId);
+      if (!t?.seasons?.length) return;
+      const labelMap = buildSeasonSlotLabelMap(t, taskSlots);
+      labelMap.forEach((info, slotId) => {
+        merged.set(slotId, formatSeasonSessionShort(info));
+      });
+    });
+    return merged;
+  }, [slots, taskById]);
 
   const searchResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -2760,6 +2781,12 @@ export const TimetableView = memo(function TimetableView({
                                         ? taskById.get(slot.linkedTaskId)
                                         : undefined;
                                       const sOrd = slot.seriesOrder ?? slot.seriesDayIndex;
+                                      const seasonLbl = seasonLabelBySlotId.get(slot.id);
+                                      if (linkedTask && seasonLbl) {
+                                        return `${linkedTask.title} · ${seasonLbl} · ${
+                                          SESSION_KIND_META[resolveSlotSessionKind(slot)].label
+                                        }`;
+                                      }
                                       if (linkedTask && sOrd) {
                                         const totalD = Math.max(1, linkedTask.plannedDays ?? 1, sOrd);
                                         return `${linkedTask.title} · S${sOrd}/${totalD} · ${
@@ -2977,6 +3004,12 @@ export const TimetableView = memo(function TimetableView({
                                 const sOrd = slot.seriesOrder ?? slot.seriesDayIndex;
                                 if (school) return 'School Day · Unlocked';
                                 const kindStr = formatSessionKindLabel(slot);
+                                const seasonLbl = seasonLabelBySlotId.get(slot.id);
+                                if (linkedTask && seasonLbl) {
+                                  return `${linkedTask.title} · ${seasonLbl} · ${
+                                    SESSION_KIND_META[resolveSlotSessionKind(slot)].label
+                                  }`;
+                                }
                                 if (linkedTask && sOrd) {
                                   const totalD = Math.max(
                                     1,
@@ -3226,6 +3259,10 @@ export const TimetableView = memo(function TimetableView({
                   const matchingSlot = editingSlotId
                     ? slots.find((s) => s.id === editingSlotId)
                     : undefined;
+                  const seasonLbl = matchingSlot ? seasonLabelBySlotId.get(matchingSlot.id) : undefined;
+                  if (linkedTask && seasonLbl) {
+                    return `${seasonLbl} · Open Series`;
+                  }
                   if (linkedTask && matchingSlot?.seriesDayIndex) {
                     const totalD = Math.max(
                       1,
@@ -3567,7 +3604,7 @@ export const TimetableView = memo(function TimetableView({
                 {tasks.filter((t) => t.status === 'active' || t.id === seriesLinkId).length > 0 && (
                   <div>
                     <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                      Series Link (Optional)
+                      Series Link
                     </label>
                     <select
                       value={seriesLinkId}
@@ -3638,8 +3675,12 @@ export const TimetableView = memo(function TimetableView({
               {classMode === 'physical' && (
                 <div className="mt-3 grid grid-cols-2 gap-2.5 overflow-hidden border-t border-white/30 pt-3 dark:border-sky-300/15">
                   <div>
-                    <label className="block text-[10px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                      Going Commute (Phone Unlocked)
+                    <label className="flex items-center gap-1 text-[10px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                      <span>Going Commute</span>
+                      <InfoTip
+                        title="Going Commute"
+                        text="Travel buffer before class starts. Your phone stays unlocked during commute time."
+                      />
                     </label>
                     <select
                       value={travelBeforeMins}
@@ -3658,8 +3699,12 @@ export const TimetableView = memo(function TimetableView({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                      Return Commute (Phone Unlocked)
+                    <label className="flex items-center gap-1 text-[10px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                      <span>Return Commute</span>
+                      <InfoTip
+                        title="Return Commute"
+                        text="Travel buffer after class ends. Your phone stays unlocked during commute time."
+                      />
                     </label>
                     <select
                       value={travelAfterMins}
@@ -3694,7 +3739,7 @@ export const TimetableView = memo(function TimetableView({
                   className="flex min-h-[32px] w-full items-center justify-between gap-2 text-left text-xs font-semibold text-[#07142B] dark:text-white"
                 >
                   <span>
-                    Class Prep / Checkboxes (Optional)
+                    Class Prep / Checkboxes
                     {(() => {
                       const clsChk = countChecklistProgress(slotChecklist);
                       return clsChk.total > 0 ? ` · ${clsChk.done}/${clsChk.total}` : '';
@@ -3712,7 +3757,7 @@ export const TimetableView = memo(function TimetableView({
                     {SYLLABUS_UNITS[selectedPreset.subject].length > 0 && (
                       <div>
                         <label className="block text-[10.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                          Select a Unit (Optional)
+                          Unit
                         </label>
                         <select
                           value={selfUnitId}
@@ -3855,7 +3900,7 @@ export const TimetableView = memo(function TimetableView({
             {tasks.filter((t) => t.status === 'active' || t.id === seriesLinkId).length > 0 && (
               <div>
                 <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                  Series Link (Optional)
+                  Series Link
                 </label>
                 <select
                   value={seriesLinkId}
@@ -3886,7 +3931,7 @@ export const TimetableView = memo(function TimetableView({
             {!editingLinkedTaskId && (
               <div>
                 <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                  Focus Tag (Optional)
+                  Focus Tag
                 </label>
                 <div className="ios-glass-control mt-1 grid grid-cols-4 gap-1 rounded-full p-1">
                   {(
@@ -3927,7 +3972,7 @@ export const TimetableView = memo(function TimetableView({
             {!editingLinkedTaskId && selfTaskKind === 'homework' && classOptions.length > 0 && (
               <div>
                 <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                  From Class (Optional)
+                  From Class
                 </label>
                 <select
                   value={selfSourceClassSlotId}
@@ -3962,7 +4007,7 @@ export const TimetableView = memo(function TimetableView({
             {SYLLABUS_UNITS[selfSubject].length > 0 && (
               <div>
                 <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                  Select a Unit (Optional)
+                  Unit
                 </label>
                 <select
                   value={selfUnitId}
@@ -3999,7 +4044,7 @@ export const TimetableView = memo(function TimetableView({
             <div>
               <div className="flex items-center justify-between gap-2">
                 <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                  Task Checkboxes (Optional · +{formatUsdFull(ACADEMIC_PAYOUTS_USD.subtaskItem)} each)
+                  Task Checkboxes (+{formatUsdFull(ACADEMIC_PAYOUTS_USD.subtaskItem)} each)
                 </label>
                 {slotChecklist.some(
                   (c) => c.done || c.subtasks?.some((s) => s.done),
@@ -4025,7 +4070,7 @@ export const TimetableView = memo(function TimetableView({
                       handleAddChecklistItem();
                     }
                   }}
-                  placeholder="e.g., 1-9 questions physics, essay paper..."
+                  placeholder="Add task..."
                   className="ios-glass-control min-h-[42px] flex-1 rounded-full px-4 text-xs placeholder:text-[#0B234A]/45 focus:outline-none dark:placeholder:text-sky-200/45"
                 />
                 <button
@@ -4052,7 +4097,7 @@ export const TimetableView = memo(function TimetableView({
                   className="flex min-h-[28px] w-full items-center justify-between text-xs font-semibold text-[#07142B] dark:text-white"
                 >
                   <span>
-                    Priority &amp; Deadline (Optional)
+                    Priority &amp; Deadline
                     {(selfDeadlineISO || selfImportance !== 'medium') &&
                       ` · ${IMPORTANCE_META[selfImportance].short}${
                         selfDeadlineISO ? ` · Due ${formatShortDateISO(selfDeadlineISO)}` : ''
@@ -4158,7 +4203,7 @@ export const TimetableView = memo(function TimetableView({
               rows={2}
               value={selfNote}
               onChange={(e) => setSelfNote(e.target.value)}
-              placeholder="Notes (optional — questions, pages, focus)..."
+              placeholder="Notes..."
               className="ios-glass-control w-full rounded-[24px] px-4 py-3 text-sm text-[#07142B] placeholder:text-[#0B234A]/45 focus:outline-none dark:text-white dark:placeholder:text-sky-200/45"
             />
           </div>

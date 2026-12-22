@@ -41,7 +41,7 @@ import {
 } from '../utils/progressionEngine';
 import { DEFAULT_KIND_ICONS } from '../data/previewData';
 import { CUSTOM_KIND_PRESETS, CustomGlyphIcon } from './CrystalIcons';
-import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { LeagueCrest } from './LeagueCrest';
 import {
   CHECKED_TREATMENT_OPTIONS,
@@ -563,16 +563,19 @@ export const AppearanceSheet = memo(function AppearanceSheet({
           {/* Diamond & Apex Crazy Visual FX */}
           <div className="ios-glass-control rounded-[24px] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
+              <div className="min-w-0 flex items-center gap-1.5">
                 <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#07142B] dark:text-white">
                   <Sparkles className="h-3.5 w-3.5 text-cyan-500" />
-                  <span>Iridescent Prism Card Rims</span>
+                  <span>Prism Card Rims</span>
                 </p>
-                <p className="text-[10.5px] text-[#0B234A]/70 dark:text-sky-200/75">
-                  {isLeagueAtLeast(currentLeague, 'diamond')
-                    ? 'Holographic edge refraction around all liquid-glass cards'
-                    : 'Unlocks at Diamond Sovereign'}
-                </p>
+                <InfoTip
+                  title="Prism Card Rims"
+                  text={
+                    isLeagueAtLeast(currentLeague, 'diamond')
+                      ? 'Adds holographic edge refraction around liquid-glass cards.'
+                      : 'Unlocks at Diamond Sovereign league.'
+                  }
+                />
               </div>
               <LiquidSwitch
                 checked={studio.prismBorders && isLeagueAtLeast(currentLeague, 'diamond')}
@@ -721,14 +724,15 @@ export const AppearanceSheet = memo(function AppearanceSheet({
 
           {/* A07 60fps & Night Mode */}
           <div className="ios-glass-control flex items-center justify-between gap-3 rounded-[22px] px-4 py-3">
-            <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#07142B] dark:text-white">
                 <Zap className="h-3.5 w-3.5 text-emerald-500" />
                 <span>A07 Max 60fps Mode</span>
               </p>
-              <p className="mt-0.5 text-[10.5px] text-[#0B234A]/70 dark:text-sky-200/75">
-                Cuts heavy frosted blur &amp; orb drift for crisp 60fps scrolling (GPU particles stay live)
-              </p>
+              <InfoTip
+                title="A07 Max 60fps Mode"
+                text="Cuts heavy frosted blur and orb drift for crisp 60fps scrolling while keeping GPU particles live."
+              />
             </div>
             <LiquidSwitch
               checked={calmBackdrop}
@@ -800,13 +804,20 @@ export const AppearanceSheet = memo(function AppearanceSheet({
                   { key: 'showAutoLockBadge', label: 'Auto-Lock Shield Badge', def: true },
                   { key: 'showChecklistBarOnBlocks', label: 'Checklist Progress Bars', def: true },
                   { key: 'showGhostDeadlineSlots', label: 'Timetable Ghost Deadline Slots', def: true },
+                  { key: 'subjectColorWash', label: 'Subject Color Wash', def: false },
                 ] as const
               ).map((item) => {
                 const checked = studio[item.key] ?? item.def;
                 return (
                   <div key={item.key} className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-medium text-[#07142B] dark:text-sky-100">
-                      {item.label}
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#07142B] dark:text-sky-100">
+                      <span>{item.label}</span>
+                      {item.key === 'subjectColorWash' && (
+                        <InfoTip
+                          title="Subject Color Wash"
+                          text="Adds a richer full-card gradient tint so Biology, Physics, and Chemistry stand out faster at a glance."
+                        />
+                      )}
                     </span>
                     <LiquidSwitch
                       checked={checked}
@@ -949,14 +960,16 @@ export const AppearanceSheet = memo(function AppearanceSheet({
         <div className="mt-3 space-y-3">
           {/* Real Save Backup Vault */}
           <div className="ios-glass-control rounded-[24px] p-4">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#07142B] dark:text-white">
-              <HardDriveDownload className="h-4 w-4 text-blue-600 dark:text-cyan-300" />
-              <span>Real File Save &amp; Cross-Version Restore</span>
-            </p>
-            <p className="mt-1 text-[11px] leading-relaxed text-[#0B234A]/75 dark:text-sky-200/75">
-              Saves your entire timetable, Wealth portfolio &amp; cash ledger, unlocked upgrades, tasks, missed queue, and paper reviews straight to{' '}
-              <strong>Downloads/ThisWeek/</strong> on Android. Restoring any older V1–V7 backup automatically converts your legacy XP &amp; Crystals into USD Currency &amp; Sovereign Endowment.
-            </p>
+            <div className="flex items-center gap-1.5">
+              <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#07142B] dark:text-white">
+                <HardDriveDownload className="h-4 w-4 text-blue-600 dark:text-cyan-300" />
+                <span>File Save &amp; Restore</span>
+              </p>
+              <InfoTip
+                title="Backup & Restore"
+                text="Saves your timetable, wealth ledger, upgrades, tasks, missed queue, and paper reviews to Downloads/ThisWeek/ on Android. Restoring older V1–V7 backups converts legacy XP & Crystals automatically."
+              />
+            </div>
 
             <div className="mt-3 grid grid-cols-2 gap-2">
 

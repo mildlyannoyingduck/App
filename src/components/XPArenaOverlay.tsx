@@ -79,7 +79,7 @@ import {
 } from '../utils/studyGrades';
 import { formatDuration } from '../utils/timeUtils';
 import { CrystalGemIcon } from './CrystalIcons';
-import { CrystalSheet, LiquidAccordion, useBodyScrollLock } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidAccordion, useBodyScrollLock } from './FluidControls';
 import { LEAGUE_AURA_STYLE, LeagueCrest } from './LeagueCrest';
 import { VaultObjectArt } from './VaultObjectArt';
 
@@ -1070,14 +1070,15 @@ export const XPArenaOverlay = memo(function XPArenaOverlay({
                     <h2 className="text-sm font-bold text-[#07142B] dark:text-white">
                       Zenith Crown Season (5,000+ XP)
                     </h2>
+                    <InfoTip
+                      title="Zenith Crown Season"
+                      text="Surplus XP above 5,000 converts to bonus Crystals every Monday. Abilities, Vault items, and Lifetime XP stay forever."
+                    />
                   </div>
                   <span className="tabular-nums rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
                     Mon 00:00 · in {daysToMonday}d
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[#0B234A]/78 dark:text-sky-200/80">
-                  Surplus XP above 5,000 converts to bonus Crystals every Monday — abilities, Vault items &amp; Lifetime XP stay forever.
-                </p>
                 <div className="mt-3 grid grid-cols-4 gap-2">
                   <div className="ios-glass-tile rounded-[16px] px-2 py-2 text-center">
                     <p className="text-[9px] font-bold uppercase tracking-wider text-[#0B234A]/65 dark:text-sky-200/70">
@@ -1241,13 +1242,14 @@ export const XPArenaOverlay = memo(function XPArenaOverlay({
                         <p className="text-sm font-bold text-[#07142B] dark:text-white">
                           Weekly Focus Balance
                         </p>
+                        <InfoTip
+                          title="Weekly Focus Balance"
+                          text="Targets your lowest pure self-study subject and recommends the best open slot."
+                        />
                         <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
                           All Tiers
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-[#0B234A]/78 dark:text-sky-200/80">
-                        Targets your lowest pure self-study subject and recommends the best open slot.
-                      </p>
                     </div>
                   </div>
 

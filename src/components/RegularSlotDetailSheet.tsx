@@ -1058,7 +1058,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
               {categoryDraft === 'self-study' && (
                 <div>
                   <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                    Focus Tag (Optional)
+                    Focus Tag
                   </label>
                   <div className="ios-glass-control mt-1 grid grid-cols-4 gap-1 rounded-full p-1">
                     {TASK_KIND_OPTIONS.map((opt) => {
@@ -1094,7 +1094,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
                 classOptions.length > 0 && (
                   <div>
                     <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                      From Class (Optional)
+                      From Class
                     </label>
                     <select
                       value={sourceClassIdDraft}
@@ -1158,7 +1158,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
           {!isSchool && SYLLABUS_UNITS[subjectDraft].length > 0 && (
             <div>
               <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                Select a Unit (Optional)
+                Unit
               </label>
               <select
                 value={unitIdDraft}
@@ -1223,7 +1223,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
               <div>
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                    Deadline (Optional)
+                    Deadline
                   </label>
                   {deadlineDraft && (
                     <button
@@ -1260,7 +1260,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
 
           <div>
             <label className="block text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-              Notes (Optional)
+              Notes
             </label>
             <textarea
               rows={2}

@@ -158,11 +158,13 @@ import {
   CrystalWandIcon,
   CustomGlyphIcon,
 } from './CrystalIcons';
-import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { GlassTimePicker } from './GlassTimePicker';
 import { RegularSlotDetailSheet } from './RegularSlotDetailSheet';
 import { getSessionIconGlyph } from './SeriesSessionPrimitives';
 import { SmartSlotPickerPayload } from './SmartSlotPickerSheet';
+import { SwipeableSessionRow } from './SwipeableSessionRow';
+import { WeeklyRecapModal } from './WeeklyRecapModal';
 
 interface DayViewProps {
   todayISO?: string;
@@ -543,6 +545,8 @@ export const DayView = memo(function DayView({
   }, [inspectDateRequest, todayISO]);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyTab, setHistoryTab] = useState<'weeks' | 'days'>('weeks');
+  const [recapOpen, setRecapOpen] = useState(false);
+  const [heroExpanded, setHeroExpanded] = useState(false);
   const analysisContainerRef = useRef<HTMLDivElement>(null);
   const analysisTouchRef = useRef<{ x: number; y: number; locked: 'x' | 'y' | null } | null>(null);
   const analysisSwipeRef = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -1883,6 +1887,17 @@ export const DayView = memo(function DayView({
                 <ChevronRight className="h-3 w-3 opacity-75" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                haptics.tick();
+                setRecapOpen(true);
+              }}
+              className="ios-glass-control tactile-press inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-sky-700 dark:text-cyan-300"
+            >
+              <FileBarChart2 className="h-3.5 w-3.5" />
+              <span>Recap</span>
+            </button>
           </div>
         </div>
 
@@ -1956,7 +1971,99 @@ export const DayView = memo(function DayView({
         </div>
       )}
 
-      {/* Row 1: Swipeable Weekly <-> Daily Analysis & Productivity Summary */}
+      {/* Compact Focus Glance Header (single sleek progress arc, expands full Hero on tap) */}
+      {(() => {
+        const glanceTotal = todaySlots.length;
+        const glanceDone = todaySlots.filter((s) => todayCompletedIds.includes(s.id)).length;
+        const glanceLeft = Math.max(0, glanceTotal - glanceDone);
+        const glancePct = glanceTotal > 0 ? Math.round((glanceDone / glanceTotal) * 100) : 0;
+        const glanceCirc = 2 * Math.PI * 16;
+        const glanceOffset = glanceCirc * (1 - glancePct / 100);
+        const pendingSorted = todaySlots
+          .filter((s) => !todayCompletedIds.includes(s.id))
+          .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+        const liveSlot = pendingSorted.find((s) => {
+          const st = toMinutes(s.startTime);
+          const en = toExtendedEndMinutes(s.startTime, s.endTime);
+          return currentMinuteOfDay >= st && currentMinuteOfDay < en;
+        });
+        const upcomingSlot = pendingSorted.find((s) => toMinutes(s.startTime) > currentMinuteOfDay);
+        let nextLabel = 'All clear today';
+        let nextSub = `${glanceDone} done`;
+        if (liveSlot) {
+          const rem = Math.max(1, toExtendedEndMinutes(liveSlot.startTime, liveSlot.endTime) - currentMinuteOfDay);
+          nextLabel = `Live · ${liveSlot.title}`;
+          nextSub = `${formatDuration(rem)} left`;
+        } else if (upcomingSlot) {
+          const wait = Math.max(1, toMinutes(upcomingSlot.startTime) - currentMinuteOfDay);
+          nextLabel = upcomingSlot.title;
+          nextSub = `In ${formatDuration(wait)} · ${formatTime12h(upcomingSlot.startTime)}`;
+        } else if (glanceLeft > 0) {
+          nextLabel = `${glanceLeft} left to wrap up`;
+          nextSub = `${glanceDone}/${glanceTotal} done`;
+        }
+
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tick();
+              setHeroExpanded((v) => !v);
+            }}
+            aria-expanded={heroExpanded}
+            className="ios-glass-strong tactile-press mt-3.5 flex w-full items-center justify-between gap-3 rounded-full px-3.5 py-2.5 text-left"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="relative flex h-10 w-10 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 40 40" className="h-full w-full -rotate-90" aria-hidden="true">
+                  <circle
+                    cx="20"
+                    cy="20"
+                    r="16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3.5"
+                    className="text-[#0B234A]/14 dark:text-white/15"
+                  />
+                  <circle
+                    cx="20"
+                    cy="20"
+                    r="16"
+                    fill="none"
+                    stroke={ringStops.stop2}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={glanceCirc}
+                    strokeDashoffset={glanceOffset}
+                    className="transition-[stroke-dashoffset] duration-500"
+                  />
+                </svg>
+                <span className="tabular-nums absolute text-[10px] font-extrabold text-[#07142B] dark:text-white">
+                  {glancePct}%
+                </span>
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-bold text-[#07142B] dark:text-white">
+                  {nextLabel}
+                </p>
+                <p className="tabular-nums truncate text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                  {nextSub} · {glanceDone} done / {glanceLeft} left
+                </p>
+              </div>
+            </div>
+            <span className="ios-glass-control inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-700 dark:text-cyan-300">
+              <ChevronDown
+                className={`h-4 w-4 transition-transform duration-200 ${
+                  heroExpanded ? 'rotate-180' : ''
+                }`}
+              />
+            </span>
+          </button>
+        );
+      })()}
+
+      {/* Row 1: Expandable Swipeable Weekly <-> Daily Analysis & Productivity Summary */}
+      {heroExpanded && (
       <div
         ref={analysisContainerRef}
         data-no-tab-swipe="true"
@@ -1969,8 +2076,7 @@ export const DayView = memo(function DayView({
         onPointerCancel={() => {
           analysisSwipeRef.current = null;
         }}
-        className="animate-card-cascade mt-4 grid touch-pan-y grid-cols-1 items-stretch gap-4 lg:grid-cols-12"
-        style={{ '--stagger-i': 1 } as React.CSSProperties}
+        className="animate-panel-in mt-3 grid touch-pan-y grid-cols-1 items-stretch gap-4 lg:grid-cols-12"
       >
         <section className="atelier-stage relative flex flex-col justify-between gap-4 rounded-[38px] p-5 sm:p-6 lg:col-span-7">
           {justCompletedId && effectiveStudio.completionFx === 'aurora' && (
@@ -2773,6 +2879,7 @@ export const DayView = memo(function DayView({
           </div>
         </section>
       </div>
+      )}
 
       {/* Row 2: Swipeable Today's Complete Checklist <-> Upcoming Deadlines */}
       <section
@@ -2831,8 +2938,13 @@ export const DayView = memo(function DayView({
             <div>
               <div className="space-y-2">
                 {todayAllCount === 0 && standaloneQueuedSessions.length === 0 ? (
-                  <div className="ios-glass-control rounded-[22px] px-4 py-6 text-center text-xs text-[#0B234A]/72 dark:text-sky-200/75">
-                    No sessions scheduled for today yet. Tap Quick Add above to queue or schedule a session.
+                  <div className="ios-glass-control flex flex-col items-center justify-center gap-2 rounded-[24px] px-4 py-7 text-center">
+                    <div className="empty-float-breathe flex h-10 w-10 items-center justify-center rounded-full bg-blue-500/12 text-blue-600 dark:bg-cyan-400/15 dark:text-cyan-300">
+                      <Calendar className="h-5 w-5" />
+                    </div>
+                    <p className="text-xs font-semibold text-[#07142B] dark:text-white">
+                      No sessions scheduled today
+                    </p>
                   </div>
                 ) : (
                   <>
@@ -3018,8 +3130,20 @@ export const DayView = memo(function DayView({
                         );
 
                         return (
-                          <div
+                          <SwipeableSessionRow
                             key={`${isCarryover ? 'carry-slot' : 'today-slot'}-${slot.id}`}
+                            isDone={isDone}
+                            disabled={isExpanded}
+                            onSwipeComplete={() =>
+                              triggerCompleteToggle(targetDateISO, slot, isDone)
+                            }
+                            onSwipeQueue={
+                              !schoolSlot && onUnscheduleSlot && !isDone
+                                ? () => onUnscheduleSlot(slot.id)
+                                : undefined
+                            }
+                          >
+                          <div
                             className={`animate-card-cascade relative overflow-hidden rounded-[22px] border px-3.5 py-2.5 transition-opacity ${
                               getSlotGlassClass(slot)
                             } ${slot.isRescueSlot && !isDone ? 'border-dashed border-rose-500/55' : ''} ${
@@ -3323,6 +3447,7 @@ export const DayView = memo(function DayView({
                               </div>
                             )}
                           </div>
+                          </SwipeableSessionRow>
                         );
                       };
 
@@ -3412,8 +3537,44 @@ export const DayView = memo(function DayView({
                       return (
                         <>
                           {(activeTodaySlots.length > 0 || activeCarryoverSlots.length > 0) && (
-                            <div className="relative space-y-2 pl-3 before:absolute before:bottom-3 before:left-1 before:top-3 before:w-[2px] before:rounded-full before:bg-gradient-to-b before:from-blue-500/45 before:via-cyan-400/40 before:to-transparent">
-                              {timelineNodes}
+                            <div className="relative flex gap-2.5">
+                              {/* Slim Vertical Time-of-Day Mini Timeline Rail */}
+                              <div
+                                aria-hidden="true"
+                                className="relative my-1 w-2 shrink-0 overflow-visible rounded-full bg-[#0B234A]/10 dark:bg-white/10"
+                              >
+                                {sortedToday.map((s) => {
+                                  const stPct = Math.max(0, Math.min(100, (toMinutes(s.startTime) / 1440) * 100));
+                                  const enMin = Math.min(1440, toExtendedEndMinutes(s.startTime, s.endTime));
+                                  const hPct = Math.max(2.5, ((enMin - toMinutes(s.startTime)) / 1440) * 100);
+                                  const sColor =
+                                    s.subject === 'biology'
+                                      ? 'bg-emerald-500'
+                                      : s.subject === 'physics'
+                                        ? 'bg-amber-500'
+                                        : s.subject === 'chemistry'
+                                          ? 'bg-sky-500'
+                                          : 'bg-violet-500';
+                                  const sDone = todayCompletedIds.includes(s.id);
+                                  return (
+                                    <span
+                                      key={`rail-${s.id}`}
+                                      style={{ top: `${stPct}%`, height: `${Math.min(100 - stPct, hPct)}%` }}
+                                      className={`absolute inset-x-0 rounded-full ${sColor} ${
+                                        sDone ? 'opacity-35' : 'opacity-85'
+                                      }`}
+                                    />
+                                  );
+                                })}
+                                <span
+                                  style={{ top: `${Math.max(0, Math.min(98, (currentMinuteOfDay / 1440) * 100))}%` }}
+                                  className="absolute left-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.95)] dark:border-[#04143B]"
+                                />
+                              </div>
+
+                              <div className="min-w-0 flex-1 space-y-2">
+                                {timelineNodes}
+                              </div>
                             </div>
                           )}
 
@@ -4840,7 +5001,7 @@ export const DayView = memo(function DayView({
                   className="ios-glass-control min-h-[40px] w-full rounded-full px-4 text-xs font-semibold text-[#07142B] focus:outline-none dark:text-white"
                 >
                   <option value="" className="bg-[#DCE8FA] text-[#07142B] dark:bg-[#081533] dark:text-white">
-                    Select a Unit (Optional)
+                    Unit
                   </option>
                   {(SYLLABUS_UNITS[qaSubject] ?? []).map((u) => (
                     <option
@@ -4958,25 +5119,19 @@ export const DayView = memo(function DayView({
                 </p>
               )}
 
-              {!qaInvalidRange && toExtendedEndMinutes(qaStart, qaEnd) > 1440 && (
-                <p className="tabular-nums text-[11px] font-semibold text-blue-700 dark:text-cyan-300">
-                  Spans 2 days · {formatTime12h(qaStart)}–12:00 AM today &amp; 12:00 AM–
-                  {formatTime12h(qaEnd)} tomorrow ({formatDuration(getDurationMinutes(qaStart, qaEnd))})
-                </p>
-              )}
-
               {!qaInvalidRange && !(qaSlotCat === 'class' && qaIsSchool) && getDurationMinutes(qaStart, qaEnd) >= 20 && (
                 <div className="ios-glass-control rounded-[22px] px-3.5 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex items-center gap-2">
                       <Coffee className="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-cyan-300" />
-                      <div className="min-w-0">
-                        <span className="block text-xs font-medium text-[#07142B] dark:text-white">
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <span className="text-xs font-medium text-[#07142B] dark:text-white">
                           Interval / Break
                         </span>
-                        <span className="block text-[10px] text-[#0B234A]/65 dark:text-sky-200/70">
-                          Not counted in work hours · unlocks phone
-                        </span>
+                        <InfoTip
+                          title="Interval / Break"
+                          text="Not counted toward study hours, and your phone stays unlocked during the break window."
+                        />
                       </div>
                     </div>
                     <LiquidSwitch
@@ -5042,7 +5197,7 @@ export const DayView = memo(function DayView({
                           handleAddQaChecklistItem();
                         }
                       }}
-                      placeholder="Add checkbox item (optional)..."
+                      placeholder="Add checkbox item..."
                       className="ios-glass-control min-h-[38px] flex-1 rounded-full px-3.5 text-xs placeholder:text-[#0B234A]/45 focus:outline-none dark:placeholder:text-sky-200/45"
                     />
                     <button
@@ -5125,7 +5280,7 @@ export const DayView = memo(function DayView({
                   className="ios-glass-control min-h-[40px] w-full rounded-full px-4 text-xs font-semibold text-[#07142B] focus:outline-none dark:text-white"
                 >
                   <option value="" className="bg-[#DCE8FA] text-[#07142B] dark:bg-[#081533] dark:text-white">
-                    Select a Unit (Optional)
+                    Unit
                   </option>
                   {(SYLLABUS_UNITS[qaSubject] ?? []).map((u) => (
                     <option
@@ -5175,7 +5330,7 @@ export const DayView = memo(function DayView({
                           handleAddQaChecklistItem();
                         }
                       }}
-                      placeholder="Add checkbox item (optional)..."
+                      placeholder="Add checkbox item..."
                       className="ios-glass-control min-h-[38px] flex-1 rounded-full px-3.5 text-xs placeholder:text-[#0B234A]/45 focus:outline-none dark:placeholder:text-sky-200/45"
                     />
                     <button
@@ -5522,6 +5677,14 @@ export const DayView = memo(function DayView({
           />
         );
       })()}
+
+      <WeeklyRecapModal
+        open={recapOpen}
+        onClose={() => setRecapOpen(false)}
+        slots={slots}
+        dailyLogs={dailyLogs}
+        streakDays={progression.streakDays}
+      />
     </div>
   );
 });

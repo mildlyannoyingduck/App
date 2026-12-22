@@ -60,7 +60,7 @@ import {
   toMinutes,
 } from '../utils/timeUtils';
 import { CrystalCheckIcon, CrystalOwlIcon, CrystalWarningIcon } from './CrystalIcons';
-import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { GlassTimePicker } from './GlassTimePicker';
 import { PreflightBanner } from './SeriesSessionPrimitives';
 import { TimeExclusionPicker } from './TimeExclusionPicker';
@@ -138,8 +138,10 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
   const [mode, setMode] = useState<'auto' | 'manual'>('auto');
   const [durMins, setDurMins] = useState<number>(60);
   const [timePref, setTimePref] = useState<TimePreference>('any');
+  const [preferredTimeStr, setPreferredTimeStr] = useState<string>('');
   const [horizonMode, setHorizonMode] = useState<HorizonMode>('this-week');
   const [maxPerWeekMode, setMaxPerWeekMode] = useState<MaxPerWeekMode>('auto');
+  const [maxPerDayLimit, setMaxPerDayLimit] = useState<number>(0); // 0 = auto, 1-4 = slider cap
   const [pickedIdx, setPickedIdx] = useState<number>(0);
   const [scanSpin, setScanSpin] = useState<number>(0);
   const [sessionCount, setSessionCount] = useState<number>(1);
@@ -173,8 +175,10 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     setDurMins(initDur);
     setMode(startMode);
     setTimePref('any');
+    setPreferredTimeStr('');
     setHorizonMode(initCount >= 4 ? 'auto-span' : initCount >= 2 ? 'span-2w' : 'this-week');
     setMaxPerWeekMode('auto');
+    setMaxPerDayLimit(0);
     setPickedIdx(0);
     setScanSpin(0);
     setSessionCount(initCount);
@@ -236,6 +240,11 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     });
   }, [open, slots, fridayAnchor, fridayOverrides, resolvedScanWeekOffset]);
 
+  const preferredStartMin = useMemo(() => {
+    if (!preferredTimeStr || !/^\d{2}:\d{2}$/.test(preferredTimeStr)) return undefined;
+    return toMinutes(preferredTimeStr);
+  }, [preferredTimeStr]);
+
   const suggestions = useMemo(() => {
     if (!open || !target) return [];
     const targetDays = getWeekDaysForOffset(resolvedScanWeekOffset, new Date());
@@ -249,6 +258,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
       subject: target.subject,
       durationMins: durMins,
       timePreference: timePref,
+      preferredStartMin,
       autoBlockDefault: target.autoBlockDefault ?? true,
       fridayWeekMode: fridayMode,
       fridayAnchor,
@@ -278,6 +288,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     slots,
     durMins,
     timePref,
+    preferredStartMin,
     scanSpin,
     allowOvernight,
     excludedDays,
@@ -351,6 +362,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
             sessionDurationsByDay: mergedDurations,
             sessionNamesByDay: target.sessionNamesByDay,
             timePreference: timePref,
+            preferredStartMin,
             autoBlockDefault: target.autoBlockDefault ?? true,
             fridayWeekMode: fridayMode,
             fridayAnchor,
@@ -358,6 +370,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
             scanWeekOffset: resolvedScanWeekOffset,
             scanHorizonDays: resolvedHorizonDays,
             maxSessionsPerWeek: maxPerWeekMode === 'auto' ? undefined : maxPerWeekMode,
+            maxSessionsPerDay: maxPerDayLimit > 0 ? maxPerDayLimit : undefined,
             spreadAcrossWeeks: resolvedHorizonDays > 7,
             deadlineISO: target.deadlineISO,
             importance: target.importance,
@@ -394,6 +407,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
           subject: target.subject,
           durationMins: mergedDurations[idx] ?? sug.durationMins,
           timePreference: timePref,
+          preferredStartMin,
           autoBlockDefault: target.autoBlockDefault ?? true,
           fridayWeekMode: fridayMode,
           fridayAnchor,
@@ -433,12 +447,14 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     resolvedScanWeekOffset,
     resolvedHorizonDays,
     maxPerWeekMode,
+    maxPerDayLimit,
     todayISO,
     fridayAnchor,
     fridayOverrides,
     slots,
     durMins,
     timePref,
+    preferredStartMin,
     allowOvernight,
     excludedDays,
     excludedTimeWindows,
@@ -746,6 +762,46 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
               ))}
             </div>
 
+            {/* Preferred Specific Start Time */}
+            <div className="ios-glass-control flex items-center justify-between gap-2 rounded-full px-3 py-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-cyan-300" />
+                <span className="truncate text-[11px] font-semibold text-[#07142B] dark:text-white">
+                  Preferred Time
+                </span>
+                <InfoTip
+                  title="Preferred Time"
+                  text="Auto-scheduler aims each suggestion as close as possible to this exact start time inside open gaps."
+                />
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <input
+                  type="time"
+                  value={preferredTimeStr}
+                  onChange={(e) => {
+                    haptics.tick();
+                    setPreferredTimeStr(e.target.value);
+                    setPickedIdx(0);
+                  }}
+                  aria-label="Preferred start time"
+                  className="tabular-nums rounded-full bg-white/60 px-2.5 py-0.5 text-[11px] font-bold text-[#07142B] focus:outline-none dark:bg-sky-950/60 dark:text-cyan-200"
+                />
+                {preferredTimeStr && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tick();
+                      setPreferredTimeStr('');
+                      setPickedIdx(0);
+                    }}
+                    className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-orange-600 dark:text-orange-300"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">
                 <span className="text-[10.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
@@ -919,28 +975,82 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
               </div>
 
               {isBatchAutoMode && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                    Max / week pacing
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {(['auto', 1, 2, 3, 4, 5] as MaxPerWeekMode[]).map((cap) => (
+                <div className="space-y-2">
+                  {/* Auto-Balance Preview Slider (Max sessions per day: Auto or 1–4) */}
+                  <div className="ios-glass-control rounded-[20px] px-3 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-[#07142B] dark:text-white">
+                          Auto-Balance / Day
+                        </span>
+                        <InfoTip
+                          title="Daily Pacing"
+                          text="Dial the maximum sessions placed on a single day. The preview updates immediately so you can spread big series comfortably."
+                        />
+                      </div>
+                      <span className="tabular-nums text-[10.5px] font-bold text-blue-700 dark:text-cyan-300">
+                        {maxPerDayLimit === 0 ? 'Auto' : `Max ${maxPerDayLimit}/day`}
+                        {batchSuggestions.length > 0 &&
+                          ` · ${new Set(batchSuggestions.map((s) => s.dateISO)).size}d span`}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
                       <button
-                        key={String(cap)}
                         type="button"
                         onClick={() => {
                           haptics.tick();
-                          setMaxPerWeekMode(cap);
+                          setMaxPerDayLimit(0);
                         }}
-                        className={`tabular-nums min-h-[26px] rounded-full px-2 text-[10.5px] font-semibold transition-colors ${
-                          maxPerWeekMode === cap
-                            ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                            : 'ios-glass-control text-[#0B234A]/75 dark:text-sky-200/75'
+                        className={`min-h-[26px] shrink-0 rounded-full px-2.5 text-[10px] font-bold transition-colors ${
+                          maxPerDayLimit === 0
+                            ? 'bg-blue-600 text-white dark:bg-blue-500'
+                            : 'bg-blue-500/12 text-[#0B234A]/75 dark:text-sky-200/75'
                         }`}
                       >
-                        {cap === 'auto' ? 'Auto' : `${cap}/wk`}
+                        Auto
                       </button>
-                    ))}
+                      <input
+                        type="range"
+                        min={1}
+                        max={4}
+                        step={1}
+                        value={maxPerDayLimit === 0 ? 1 : maxPerDayLimit}
+                        aria-label="Max sessions per day"
+                        onChange={(e) => {
+                          haptics.tick();
+                          setMaxPerDayLimit(Number(e.target.value));
+                        }}
+                        className="h-2 w-full cursor-pointer accent-blue-600 dark:accent-cyan-400"
+                      />
+                      <span className="tabular-nums w-8 text-right text-[10.5px] font-bold text-[#0B234A]/80 dark:text-sky-200/80">
+                        1–4
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[10.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+                      Max / week pacing
+                    </span>
+                    <div className="flex items-center gap-1">
+                      {(['auto', 1, 2, 3, 4, 5] as MaxPerWeekMode[]).map((cap) => (
+                        <button
+                          key={String(cap)}
+                          type="button"
+                          onClick={() => {
+                            haptics.tick();
+                            setMaxPerWeekMode(cap);
+                          }}
+                          className={`tabular-nums min-h-[26px] rounded-full px-2 text-[10.5px] font-semibold transition-colors ${
+                            maxPerWeekMode === cap
+                              ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
+                              : 'ios-glass-control text-[#0B234A]/75 dark:text-sky-200/75'
+                          }`}
+                        >
+                          {cap === 'auto' ? 'Auto' : `${cap}/wk`}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

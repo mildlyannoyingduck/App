@@ -142,6 +142,7 @@ export interface TimetableSlot {
   linkedMissedId?: string;
   seriesDayIndex?: number;
   seriesOrder?: number;
+  seasonId?: string;
   sessionKind?: SessionKind;
   playbackSpeed?: 1 | 1.25 | 1.5 | 2;
   isUnscheduled?: boolean;
@@ -253,6 +254,16 @@ export interface StudyTask {
   seriesStreakCount?: number;
   postMortemHandled?: boolean;
   coverMixPreset?: 'recordings' | 'rec-rev' | 'full-cover';
+  seasons?: SeriesSeason[];
+}
+
+export interface SeriesSeason {
+  id: string;
+  title: string;
+  subtitle?: string;
+  unitId?: string;
+  colorTheme?: string;
+  order: number;
 }
 
 export interface MissedLessonItem {
@@ -401,6 +412,7 @@ export interface AppearanceStudioConfig {
   showAutoLockBadge?: boolean;
   showChecklistBarOnBlocks?: boolean;
   showGhostDeadlineSlots?: boolean;
+  subjectColorWash?: boolean;
   defaultRingStyle?: SeriesRingStyle;
   defaultChecklistStyle?: SeriesChecklistStyle;
   defaultCheckedTreatment?: CheckedItemTreatment;

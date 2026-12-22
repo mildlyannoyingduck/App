@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { memo, ReactNode, TouchEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { haptics } from '../utils/haptics';
@@ -456,3 +457,76 @@ export function CrystalSheet({
     document.body,
   );
 }
+
+interface InfoTipProps {
+  title: string;
+  text: string;
+  className?: string;
+  size?: 'xs' | 'sm';
+  ariaLabel?: string;
+}
+
+/**
+ * Compact (i) button that opens a crisp centered/bottom glass card on tap.
+ * Replaces inline bloat/explanation copy across the app while keeping help 1 tap away.
+ */
+export const InfoTip = memo(function InfoTip({
+  title,
+  text,
+  className = '',
+  size = 'xs',
+  ariaLabel,
+}: InfoTipProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          haptics.tick();
+          setOpen(true);
+        }}
+        aria-label={ariaLabel || `Info: ${title}`}
+        title={title}
+        className={`tactile-press inline-flex shrink-0 items-center justify-center rounded-full border border-[#0B234A]/18 bg-white/45 text-[#0B234A]/70 transition-colors hover:bg-white/75 hover:text-[#07142B] dark:border-sky-300/22 dark:bg-white/[0.08] dark:text-sky-200/80 dark:hover:bg-white/[0.14] dark:hover:text-white ${
+          size === 'sm' ? 'h-6 w-6' : 'h-[18px] w-[18px]'
+        } ${className}`}
+      >
+        <Info className={size === 'sm' ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
+      </button>
+
+      <CrystalSheet
+        open={open}
+        onClose={() => setOpen(false)}
+        zIndexClass="z-[95]"
+        maxWidthClass="max-w-xs"
+      >
+        <div className="space-y-2.5 text-center sm:text-left">
+          <div className="flex items-center justify-center gap-2 sm:justify-start">
+            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-700 dark:bg-cyan-400/20 dark:text-cyan-300">
+              <Info className="h-3.5 w-3.5" />
+            </span>
+            <h3 className="text-sm font-extrabold text-[#07142B] dark:text-white">
+              {title}
+            </h3>
+          </div>
+          <p className="text-xs leading-relaxed text-[#0B234A]/80 dark:text-sky-100/82">
+            {text}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.tick();
+              setOpen(false);
+            }}
+            className="ios-glass-control tactile-press mt-1 min-h-[38px] w-full rounded-full text-xs font-bold text-[#07142B] dark:text-white"
+          >
+            Got it
+          </button>
+        </div>
+      </CrystalSheet>
+    </>
+  );
+});

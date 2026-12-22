@@ -15,6 +15,7 @@ import { AppearanceSheet } from './components/AppearanceSheet';
 import { AutoPlanDaySheet } from './components/AutoPlanDaySheet';
 import { BottomNav } from './components/BottomNav';
 import { BounceBackSheet } from './components/BounceBackSheet';
+import { BreakTimerOverlay } from './components/BreakTimerOverlay';
 import { CountdownView } from './components/CountdownView';
 import { CutSessionSheet } from './components/CutSessionSheet';
 import { DayView } from './components/DayView';
@@ -6000,6 +6001,13 @@ export default function App() {
             />
           </ViewErrorBoundary>
         )}
+
+        <BreakTimerOverlay
+          slots={slots}
+          fridayAnchor={fridayAnchor}
+          fridayOverrides={fridayOverrides}
+          hidden={Boolean(liveFocusSlotId)}
+        />
 
         {undoToastLabel && undoStack.length > 0 && (
           <div className="fixed bottom-20 left-1/2 z-[65] -translate-x-1/2 px-3">

@@ -470,6 +470,7 @@ function findDayCandidates(options: {
   offsetFromToday?: number;
   daysUntilDeadline?: number | null;
   allowOvernight?: boolean;
+  preferredStartMin?: number;
 }): DayCandidate[] {
   const {
     slots,
@@ -485,6 +486,7 @@ function findDayCandidates(options: {
     offsetFromToday = 0,
     daysUntilDeadline = null,
     allowOvernight = false,
+    preferredStartMin,
   } = options;
 
   const busy = getDayBusyIntervals(slots, day, extraBusy, prevDaySlots);
@@ -551,6 +553,16 @@ function findDayCandidates(options: {
 
       const earliestSnapped = Math.ceil(gap.start / 5) * 5;
       const anchors = [earliestSnapped];
+      if (
+        preferredStartMin !== undefined &&
+        preferredStartMin >= gap.start &&
+        preferredStartMin + durationMins <= gap.end
+      ) {
+        const snappedPref = Math.round(preferredStartMin / 5) * 5;
+        if (snappedPref + durationMins <= gap.end && !anchors.includes(snappedPref)) {
+          anchors.push(snappedPref);
+        }
+      }
       if (pref === 'any' || pref === 'late-night') {
         for (const anchor of [5 * 60 + 30, 8 * 60 + 30, 14 * 60, 20 * 60, 22 * 60]) {
           if (anchor > earliestSnapped + 15 && anchor + durationMins <= gap.end) {
@@ -635,8 +647,17 @@ function findDayCandidates(options: {
         }
 
         if (isOvernightSpan) score -= 22;
-        if (pref === 'any' && importance !== 'urgent' && startMin === 0) {
+        if (pref === 'any' && importance !== 'urgent' && startMin === 0 && preferredStartMin === undefined) {
           score -= 16;
+        }
+        if (preferredStartMin !== undefined) {
+          const rawDist = Math.abs(startMin - preferredStartMin);
+          const circDist = Math.min(rawDist, 1440 - rawDist);
+          // Strong reward for matching the user's preferred time of day
+          score += Math.max(-140, 260 - circDist * 1.15);
+          if (circDist <= 30) {
+            reason = `Near preferred ${formatTime12h(minutesToHHMM(preferredStartMin))}`;
+          }
         }
 
         candidates.push({ startMin, endMin, reason, score, deadlineFit });
@@ -685,6 +706,7 @@ export function suggestSlotsForTask(options: {
   minDateISO?: string;
   maxDateISO?: string;
   minStartTimeOnMinDate?: string;
+  preferredStartMin?: number;
 }): SlotSuggestion[] {
   const {
     slots,
@@ -706,6 +728,7 @@ export function suggestSlotsForTask(options: {
     minDateISO,
     maxDateISO,
     minStartTimeOnMinDate,
+    preferredStartMin,
   } = options;
 
   const excludedBusy = expandTimeExclusionsToBusyIntervals(excludedTimeWindows);
@@ -764,6 +787,7 @@ export function suggestSlotsForTask(options: {
       offsetFromToday: Math.max(0, offsetFromToday),
       daysUntilDeadline,
       allowOvernight,
+      preferredStartMin,
     });
 
     const dateTag = dateISO === todayISO ? 'Today' : `${day} ${formatShortDateISO(dateISO)}`;
@@ -931,6 +955,8 @@ export function suggestMultiDaySeriesSlots(options: {
   scanWeekOffset?: number;
   scanHorizonDays?: number;
   maxSessionsPerWeek?: number;
+  maxSessionsPerDay?: number;
+  preferredStartMin?: number;
   spreadAcrossWeeks?: boolean;
   deadlineISO?: string;
   importance?: TaskImportance;
@@ -953,6 +979,8 @@ export function suggestMultiDaySeriesSlots(options: {
     scanWeekOffset = 0,
     scanHorizonDays = 14,
     maxSessionsPerWeek,
+    maxSessionsPerDay,
+    preferredStartMin,
     spreadAcrossWeeks,
     deadlineISO,
     importance = 'medium',
@@ -1009,10 +1037,13 @@ export function suggestMultiDaySeriesSlots(options: {
       availableDates.push(dISO);
     }
   }
-  const maxAllowedPerDay = Math.max(
-    1,
-    Math.ceil(targetDayIndices.length / Math.max(1, availableDates.length)),
-  );
+  const maxAllowedPerDay =
+    maxSessionsPerDay !== undefined
+      ? Math.max(1, Math.min(8, Math.round(maxSessionsPerDay)))
+      : Math.max(
+          1,
+          Math.ceil(targetDayIndices.length / Math.max(1, availableDates.length)),
+        );
 
   const extraBusyByDate: Record<string, BusyInterval[]> = {};
   const usedDates = new Set<string>();
@@ -1101,6 +1132,7 @@ export function suggestMultiDaySeriesSlots(options: {
         offsetFromToday,
         daysUntilDeadline,
         allowOvernight,
+        preferredStartMin,
       });
 
       const sibBound = siblingDateBoundsByOrder?.[seriesDayIdx];
@@ -1190,18 +1222,21 @@ export function suggestMultiDaySeriesSlots(options: {
       });
     }
 
+    const preferBalancedMultiDay = maxSessionsPerDay !== undefined && maxSessionsPerDay >= 2;
     const pool =
-      strictDistinctOrdered.length > 0
-        ? strictDistinctOrdered
-        : distinctOrdered.length > 0
-          ? distinctOrdered
-          : orderedBalancedCap.length > 0
-            ? orderedBalancedCap
-            : distinctOrderedRelaxed.length > 0
-              ? distinctOrderedRelaxed
-              : orderedCands.length > 0
-                ? orderedCands
-                : allCands;
+      preferBalancedMultiDay && orderedBalancedCap.length > 0 && strictDistinctOrdered.length === 0
+        ? orderedBalancedCap
+        : strictDistinctOrdered.length > 0
+          ? strictDistinctOrdered
+          : distinctOrdered.length > 0
+            ? distinctOrdered
+            : orderedBalancedCap.length > 0
+              ? orderedBalancedCap
+              : distinctOrderedRelaxed.length > 0
+                ? distinctOrderedRelaxed
+                : orderedCands.length > 0
+                  ? orderedCands
+                  : allCands;
     pool.sort((a, b) => b._score - a._score);
     const best = pool[0];
     if (!best) break;

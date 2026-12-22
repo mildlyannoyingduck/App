@@ -17,7 +17,7 @@ import {
 } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import { getActiveSlotsForSchedule } from '../utils/schedulerEngine';
-import { CrystalSheet, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, InfoTip, LiquidSwitch } from './FluidControls';
 
 export interface BounceBackApplyPayload {
   excusedDateISOs: string[];
@@ -152,12 +152,15 @@ export const BounceBackSheet = memo(function BounceBackSheet({
             <HeartHandshake className="h-3.5 w-3.5" />
             <span>Zero-Penalty Amnesty · {startLabel} – {endLabel}</span>
           </p>
-          <h2 className="mt-0.5 text-lg font-semibold text-[#07142B] dark:text-white">
-            Bounce-Back Reset
-          </h2>
-          <p className="mt-0.5 text-xs text-[#0B234A]/70 dark:text-sky-200/75">
-            Step back without breaking your streak or drowning in missed check-in penalties.
-          </p>
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <h2 className="text-lg font-semibold text-[#07142B] dark:text-white">
+              Bounce-Back Reset
+            </h2>
+            <InfoTip
+              title="Bounce-Back Reset"
+              text="Step back without breaking your streak or piling up missed check-in penalties."
+            />
+          </div>
         </div>
 
         <button

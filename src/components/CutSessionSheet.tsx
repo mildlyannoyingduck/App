@@ -569,7 +569,7 @@ export const CutSessionSheet = memo(function CutSessionSheet({
             <div className="ios-glass-control mt-3 flex items-center gap-2.5 rounded-[18px] px-3.5 py-3 text-xs text-[#0B234A]/80 dark:text-sky-100/85">
               <Inbox className="h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-300" />
               <span>
-                Part 2 ({formatDuration(cutMetrics.remainingMins)}) will move to your unscheduled queue so you can place it anytime.
+                Part 2 ({formatDuration(cutMetrics.remainingMins)}) moves to your unscheduled queue.
               </span>
             </div>
           )}

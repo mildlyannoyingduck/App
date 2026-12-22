@@ -22,7 +22,7 @@ import {
 } from '../utils/progressionEngine';
 import { soundscapeEngine } from '../utils/soundscapes';
 import pkg from '../../package.json';
-import { CrystalSheet } from './FluidControls';
+import { CrystalSheet, InfoTip } from './FluidControls';
 
 interface FocusRushSheetProps {
   open: boolean;
@@ -70,7 +70,7 @@ export const FocusRushSheet = memo(function FocusRushSheet({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-blue-700 dark:text-cyan-300">
-            Focus Shield &amp; 2× Overtime Mode
+            Focus Shield
           </p>
           <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-[#07142B] dark:text-white">
             Focus Lock
@@ -119,16 +119,24 @@ export const FocusRushSheet = memo(function FocusRushSheet({
               <Lock className="h-5 w-5 text-blue-600 dark:text-cyan-300" />
             )}
             <div>
-              <p className="text-xs font-bold text-[#07142B] dark:text-white">
-                {activeLock.active
-                  ? `Lock Active until ${activeLock.untilTimeLabel}`
-                  : 'App Blocker Ready'}
-              </p>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
-                {activeLock.active
-                  ? activeLock.reason
-                  : `Allows Dialer, Contacts, Calculator & This Week (${SAMSUNG_A07_ALLOWLIST.length} packages)`}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-xs font-bold text-[#07142B] dark:text-white">
+                  {activeLock.active
+                    ? `Lock Active until ${activeLock.untilTimeLabel}`
+                    : 'App Blocker Ready'}
+                </p>
+                {!activeLock.active && (
+                  <InfoTip
+                    title="Allowed During Lock"
+                    text={`Keeps Dialer, Contacts, Calculator, and This Week unlocked (${SAMSUNG_A07_ALLOWLIST.length} essential packages).`}
+                  />
+                )}
+              </div>
+              {activeLock.active && (
+                <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
+                  {activeLock.reason}
+                </p>
+              )}
             </div>
           </div>
         </div>
@@ -156,6 +164,10 @@ export const FocusRushSheet = memo(function FocusRushSheet({
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#07142B] dark:text-white">
             <Zap className="h-4 w-4 text-cyan-500" />
             <span>2× Overtime Mode</span>
+            <InfoTip
+              title="2× Overtime Mode"
+              text="Locks distractions and doubles all study cash payouts during the overtime window."
+            />
           </span>
           <span className="tabular-nums text-[11px] font-semibold text-blue-700 dark:text-cyan-300">
             {rushLive
@@ -165,10 +177,6 @@ export const FocusRushSheet = memo(function FocusRushSheet({
                 : 'Unlock in Upgrades'}
           </span>
         </div>
-
-        <p className="mt-1 text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
-          Locks distractions AND doubles all study cash payouts during the overtime window.
-        </p>
 
         {rushUnlocked ? (
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -243,7 +251,7 @@ export const FocusRushSheet = memo(function FocusRushSheet({
           </div>
         ) : (
           <p className="mt-1.5 text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
-            Unlock Executive Soundscapes inside Wealth Centre → Upgrades for zero-internet WebAudio study ambience.
+            Unlock in Wealth Centre → Upgrades.
           </p>
         )}
       </div>
