@@ -351,7 +351,7 @@ export const MissedView = memo(function MissedView({
     const rem = st?.remainingMins ?? getEffectiveStudyMins(item);
     // Keep full duration unbroken (no 120m cap!)
     const defaultDur = Math.max(30, Math.round(rem / 15) * 15);
-    const clampedSessions = Math.max(1, Math.min(21, sessionCount));
+    const clampedSessions = Math.max(1, sessionCount);
     onRequestSlotPicker(
       {
         title: item.title,

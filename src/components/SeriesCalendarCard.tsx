@@ -6,6 +6,7 @@ import {
   Pencil,
   Play,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { StudyTask, TimetableSlot } from '../types';
@@ -102,7 +103,6 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
   );
   const [selectedDateISO, setSelectedDateISO] = useState<string>(initialDateISO);
 
-  // Re-center calendar when switching between different series
   useEffect(() => {
     const d = parseISODateLocal(initialDateISO);
     setViewYear(d.getFullYear());
@@ -129,7 +129,7 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
 
   const calendarCells = useMemo(() => {
     const firstOfMonth = new Date(viewYear, viewMonth, 1);
-    const startWeekday = (firstOfMonth.getDay() + 6) % 7; // Mon=0..Sun=6
+    const startWeekday = (firstOfMonth.getDay() + 6) % 7;
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
     const cells: Array<{ dateISO: string; dayNum: number; inCurrentMonth: boolean }> = [];
 
@@ -181,67 +181,75 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
   const isSelectedToday = selectedDateISO === todayISO;
 
   return (
-    <div className="animate-panel-in space-y-3">
-      {/* Main Mini-Month Liquid Glass Card */}
+    <div className="animate-panel-in space-y-4">
+      {/* Luxurious Glass Calendar Box with Ambient Glow */}
       <div
-        className="ios-glass relative overflow-hidden rounded-[26px] border p-3.5 sm:p-4"
+        className="ios-glass relative overflow-hidden rounded-[32px] border p-4 shadow-xl sm:p-5"
         style={{
-          borderColor: hexToRgba(accentHex, 0.34),
-          backgroundImage: `radial-gradient(120% 80% at 10% 0%, ${hexToRgba(accentHex, 0.14)} 0%, transparent 56%)`,
+          borderColor: hexToRgba(accentHex, 0.42),
+          backgroundImage: `radial-gradient(130% 90% at 15% 0%, ${hexToRgba(accentHex, 0.22)} 0%, ${hexToRgba(accentHex, 0.05)} 48%, transparent 72%)`,
         }}
       >
-        {/* Header Row */}
-        <div className="flex items-center justify-between gap-2">
+        <span
+          aria-hidden="true"
+          className="absolute -right-12 -top-12 h-36 w-36 rounded-full blur-2xl opacity-40 pointer-events-none"
+          style={{ backgroundColor: accentHex }}
+        />
+
+        {/* Header Navigation */}
+        <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 className="font-brand text-sm font-bold tracking-tight text-[#07142B] dark:text-white">
+            <h3 className="font-brand text-base font-extrabold tracking-tight text-[#07142B] dark:text-white">
               {MONTH_NAMES[viewMonth]} {viewYear}
             </h3>
-            <p className="text-[10.5px] text-[#0B234A]/62 dark:text-sky-200/70">
-              {sessions.length - queuedSessions.length} dated · {queuedSessions.length} queued
+            <p className="mt-0.5 text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+              {sessions.length - queuedSessions.length} of {sessions.length} sessions scheduled · {queuedSessions.length} queued
               {task.deadlineISO ? ` · Due ${formatShortDateISO(task.deadlineISO)}` : ''}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={jumpToToday}
-              className="ios-glass-control tactile-press min-h-[30px] rounded-full px-2.5 text-[10.5px] font-semibold text-[#07142B] dark:text-sky-100"
+              className="ios-glass-control tactile-press min-h-[32px] rounded-full px-3 text-[11px] font-bold text-[#07142B] dark:text-sky-100"
             >
               Today
             </button>
-            <button
-              type="button"
-              onClick={() => shiftMonth(-1)}
-              aria-label="Previous month"
-              className="ios-glass-control tactile-press inline-flex h-[30px] w-[30px] items-center justify-center rounded-full text-[#07142B] dark:text-white"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => shiftMonth(1)}
-              aria-label="Next month"
-              className="ios-glass-control tactile-press inline-flex h-[30px] w-[30px] items-center justify-center rounded-full text-[#07142B] dark:text-white"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                className="ios-glass-control tactile-press inline-flex h-[32px] w-[32px] items-center justify-center rounded-full text-[#07142B] dark:text-white"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                className="ios-glass-control tactile-press inline-flex h-[32px] w-[32px] items-center justify-center rounded-full text-[#07142B] dark:text-white"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Weekday Header */}
-        <div className="mt-3 grid grid-cols-7 gap-1 text-center">
+        {/* Weekday Labels */}
+        <div className="relative z-10 mt-4 grid grid-cols-7 gap-1.5 text-center">
           {WEEKDAY_LABELS.map((wd) => (
             <div
               key={wd}
-              className="py-1 text-[10px] font-semibold uppercase tracking-wide text-[#0B234A]/52 dark:text-sky-200/55"
+              className="py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B234A]/55 dark:text-sky-200/60"
             >
               {wd}
             </div>
           ))}
         </div>
 
-        {/* Days Grid */}
-        <div className="mt-1 grid grid-cols-7 gap-1">
+        {/* Calendar Grid */}
+        <div className="relative z-10 mt-1.5 grid grid-cols-7 gap-1.5">
           {calendarCells.map((cell) => {
             const dayItems = sessionsByDate.get(cell.dateISO) ?? [];
             const hasItems = dayItems.length > 0;
@@ -252,26 +260,26 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
             const anyOverdue = dayItems.some((x) => x.status === 'overdue');
 
             const cellBg = isSelected
-              ? hexToRgba(accentHex, 0.24)
+              ? hexToRgba(accentHex, 0.32)
               : hasItems
                 ? allDone
-                  ? 'rgba(16, 185, 129, 0.16)'
+                  ? 'rgba(16, 185, 129, 0.18)'
                   : anyOverdue
-                    ? 'rgba(244, 63, 94, 0.14)'
-                    : hexToRgba(accentHex, 0.14)
+                    ? 'rgba(244, 63, 94, 0.16)'
+                    : hexToRgba(accentHex, 0.18)
                 : undefined;
 
             const cellBorder = isSelected
               ? accentHex
               : isDeadline
-                ? 'rgba(245, 158, 11, 0.72)'
+                ? 'rgba(245, 158, 11, 0.85)'
                 : isToday
-                  ? 'rgba(14, 165, 233, 0.65)'
+                  ? 'rgba(14, 165, 233, 0.75)'
                   : hasItems
                     ? allDone
-                      ? 'rgba(16, 185, 129, 0.45)'
-                      : hexToRgba(accentHex, 0.36)
-                    : 'transparent';
+                      ? 'rgba(16, 185, 129, 0.55)'
+                      : hexToRgba(accentHex, 0.45)
+                    : 'rgba(255, 255, 255, 0.25)';
 
             return (
               <button
@@ -290,15 +298,15 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                   backgroundColor: cellBg,
                   borderColor: cellBorder,
                 }}
-                className={`tactile-press relative flex min-h-[48px] flex-col items-center justify-start rounded-[14px] border p-1 transition-all duration-150 ${
+                className={`tactile-press relative flex min-h-[58px] flex-col items-center justify-start rounded-[18px] border p-1.5 transition-all duration-200 ${
                   cell.inCurrentMonth
                     ? 'text-[#07142B] dark:text-white'
-                    : 'text-[#0B234A]/32 dark:text-sky-200/28'
-                } ${isSelected ? 'shadow-sm' : 'hover:bg-white/30 dark:hover:bg-white/[0.06]'}`}
+                    : 'text-[#0B234A]/30 dark:text-sky-200/25'
+                } ${isSelected ? 'shadow-md scale-[1.02]' : 'hover:bg-white/40 dark:hover:bg-white/[0.08]'}`}
               >
                 <span
-                  className={`tabular-nums text-[11px] leading-none ${
-                    isToday || isSelected ? 'font-bold' : 'font-semibold'
+                  className={`tabular-nums text-xs leading-none ${
+                    isToday || isSelected ? 'font-extrabold' : 'font-semibold'
                   }`}
                 >
                   {cell.dayNum}
@@ -307,12 +315,12 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                 {isDeadline && (
                   <span
                     aria-label="Deadline"
-                    className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500"
+                    className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 shadow-xs"
                   />
                 )}
 
                 {hasItems && (
-                  <div className="mt-1 flex w-full flex-col items-center gap-0.5">
+                  <div className="mt-1.5 flex w-full flex-col items-center gap-1">
                     {dayItems.slice(0, 2).map((item) => {
                       const badgeBg = item.isDone
                         ? '#10B981'
@@ -325,14 +333,14 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                         <span
                           key={item.slot.id}
                           style={{ backgroundColor: badgeBg }}
-                          className="inline-flex h-[13px] min-w-[20px] items-center justify-center rounded-full px-1 text-[8.5px] font-bold leading-none text-white shadow-xs"
+                          className="inline-flex h-[15px] min-w-[24px] items-center justify-center rounded-full px-1 text-[9.5px] font-bold leading-none text-white shadow-xs"
                         >
                           S{item.orderNum}
                         </span>
                       );
                     })}
                     {dayItems.length > 2 && (
-                      <span className="text-[8px] font-bold leading-none text-[#0B234A]/65 dark:text-sky-200/75">
+                      <span className="text-[8.5px] font-extrabold leading-none text-[#0B234A]/70 dark:text-sky-200/80">
                         +{dayItems.length - 2}
                       </span>
                     )}
@@ -343,62 +351,61 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
           })}
         </div>
 
-        {/* Tiny Legend */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[9.5px] font-medium text-[#0B234A]/60 dark:text-sky-200/65">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: accentHex }} />
-            Booked
+        {/* Aesthetic Status Legend */}
+        <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[10px] font-semibold text-[#0B234A]/65 dark:text-sky-200/70 border-t border-white/30 pt-3 dark:border-sky-300/12">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full shadow-xs" style={{ backgroundColor: accentHex }} />
+            <span>Scheduled</span>
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            Done
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 shadow-xs" />
+            <span>Completed</span>
           </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full bg-rose-500" />
-            Overdue
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-500 shadow-xs" />
+            <span>Overdue</span>
           </span>
           {task.deadlineISO && (
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full border border-amber-500 bg-amber-500/35" />
-              Deadline
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full border-2 border-amber-500 bg-amber-500/40 shadow-xs" />
+              <span>Deadline</span>
             </span>
           )}
         </div>
       </div>
 
-      {/* Selected Day Drawer */}
+      {/* Selected Day Expanded Drawer */}
       <div
         key={selectedDateISO}
-        className="animate-panel-in ios-glass rounded-[24px] border border-white/55 p-3.5 dark:border-sky-300/18"
+        className="animate-panel-in ios-glass rounded-[28px] border border-white/65 p-4 shadow-lg dark:border-sky-300/22 sm:p-5"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <p className="text-xs font-bold text-[#07142B] dark:text-white">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <h4 className="font-brand text-sm font-extrabold text-[#07142B] dark:text-white">
               {formatShortDateISO(selectedDateISO)}
-            </p>
+            </h4>
             {isSelectedToday && (
-              <span className="rounded-full bg-sky-500/16 px-2 py-0.5 text-[9.5px] font-bold text-sky-700 dark:text-cyan-300">
+              <span className="rounded-full bg-sky-500/18 px-2.5 py-0.5 text-[10px] font-bold text-sky-700 dark:text-cyan-300">
                 Today
               </span>
             )}
             {isSelectedDeadline && (
-              <span className="rounded-full bg-amber-500/18 px-2 py-0.5 text-[9.5px] font-bold text-amber-700 dark:text-amber-300">
-                Deadline
+              <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                Deadline Target
               </span>
             )}
           </div>
-          <span className="text-[10.5px] font-medium text-[#0B234A]/60 dark:text-sky-200/65">
+          <span className="text-[11px] font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
             {selectedSessions.length === 0
-              ? 'No session scheduled'
-              : `${selectedSessions.length} session${selectedSessions.length > 1 ? 's' : ''}`}
+              ? 'No sessions on this date'
+              : `${selectedSessions.length} session${selectedSessions.length > 1 ? 's' : ''} booked`}
           </span>
         </div>
 
         {selectedSessions.length > 0 ? (
-          <div className="mt-2.5 space-y-2">
+          <div className="mt-3 space-y-2.5">
             {selectedSessions.map((item) => {
-              const barColor =
-                item.slot.accentColorOverride || accentHex;
+              const barColor = item.slot.accentColorOverride || accentHex;
               const pillStatus: UnifiedStatusKind = item.isDone
                 ? 'completed'
                 : item.status === 'partial'
@@ -409,35 +416,36 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
               return (
                 <div
                   key={item.slot.id}
-                  className="ios-glass-tile relative overflow-hidden rounded-[18px] p-3 pl-4"
+                  className="ios-glass-tile relative overflow-hidden rounded-[22px] border border-white/60 p-3.5 pl-4 shadow-sm dark:border-sky-300/15"
                 >
                   <span
                     aria-hidden="true"
-                    className="absolute inset-y-2 left-1.5 w-1 rounded-full"
+                    className="absolute inset-y-2.5 left-2 w-1.5 rounded-full"
                     style={{ backgroundColor: item.isDone ? '#10B981' : barColor }}
                   />
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className="text-[10.5px] font-bold tabular-nums"
+                          className="text-xs font-extrabold tabular-nums"
                           style={{ color: item.isDone ? '#10B981' : barColor }}
                         >
-                          S{item.orderNum}
+                          Session {item.orderNum}
                         </span>
                         <StatusPill status={pillStatus} />
                       </div>
-                      <p className="mt-0.5 truncate text-[13px] font-bold text-[#07142B] dark:text-white">
+                      <p className="mt-1 truncate text-sm font-bold text-[#07142B] dark:text-white">
                         {item.slot.title}
                       </p>
-                      <p className="mt-0.5 tabular-nums text-[11px] text-[#0B234A]/68 dark:text-sky-200/72">
+                      <p className="mt-0.5 tabular-nums text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
                         {formatTime12h(item.slot.startTime)} – {formatTime12h(item.slot.endTime)} ·{' '}
                         {formatDuration(item.durationMins)}
+                        {item.loggedMins > 0 ? ` · Logged ${formatDuration(item.loggedMins)}` : ''}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
                     {!item.isDone && onStartFocusSession && (
                       <button
                         type="button"
@@ -445,10 +453,10 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                           haptics.tap();
                           onStartFocusSession(item.slot);
                         }}
-                        className="tactile-press inline-flex min-h-[30px] items-center gap-1 rounded-full bg-blue-600 px-2.5 text-[10.5px] font-bold text-white shadow-xs dark:bg-cyan-400 dark:text-[#04143B]"
+                        className="tactile-press inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-blue-600 px-3 text-[11px] font-bold text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]"
                       >
                         <Play className="h-3 w-3 fill-current" />
-                        <span>Focus</span>
+                        <span>Focus Now</span>
                       </button>
                     )}
                     <button
@@ -457,10 +465,10 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                         haptics.tick();
                         onSelectSessionInList(item.slot.id);
                       }}
-                      className="ios-glass-control tactile-press inline-flex min-h-[30px] items-center gap-1 rounded-full px-2.5 text-[10.5px] font-semibold"
+                      className="ios-glass-control tactile-press inline-flex min-h-[32px] items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-[#07142B] dark:text-white"
                     >
                       <Pencil className="h-3 w-3" />
-                      <span>Open</span>
+                      <span>Edit &amp; Notes</span>
                     </button>
                     {!item.isDone && (
                       <button
@@ -472,10 +480,10 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                             item.loggedMins || Math.round(item.durationMins / 2),
                           );
                         }}
-                        className="tactile-press inline-flex min-h-[30px] items-center gap-1 rounded-full bg-amber-500/15 px-2.5 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300"
+                        className="tactile-press inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-amber-500/18 px-3 text-[11px] font-semibold text-amber-800 dark:text-amber-200"
                       >
                         <RotateCcw className="h-3 w-3" />
-                        <span>Partial</span>
+                        <span>Log Partial</span>
                       </button>
                     )}
                     {!item.isDone && onUnscheduleSlot && (
@@ -485,7 +493,7 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                           haptics.tap();
                           onUnscheduleSlot(item.slot.id);
                         }}
-                        className="ios-glass-control tactile-press inline-flex min-h-[30px] items-center rounded-full px-2.5 text-[10.5px] font-semibold"
+                        className="ios-glass-control tactile-press inline-flex min-h-[32px] items-center rounded-full px-3 text-[11px] font-semibold text-sky-800 dark:text-sky-200"
                       >
                         Unschedule
                       </button>
@@ -495,11 +503,15 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
               );
             })}
           </div>
-        ) : null}
+        ) : (
+          <div className="mt-3 rounded-[20px] border border-dashed border-white/60 bg-white/20 p-4 text-center text-xs text-[#0B234A]/70 dark:border-sky-300/20 dark:bg-sky-950/20 dark:text-sky-200/75">
+            No sessions are booked on this date yet. Tap below to schedule your next queued session here.
+          </div>
+        )}
 
-        {/* Quick schedule CTA onto the selected date */}
+        {/* Quick Schedule CTA onto Selected Date */}
         {task.status === 'active' && nextQueued && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
             {onManualSlot && (
               <button
                 type="button"
@@ -508,36 +520,43 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                   onManualSlot(task, nextQueued.orderNum, nextQueued.slot, selectedDateISO);
                 }}
                 style={{ backgroundColor: accentHex }}
-                className="tactile-press inline-flex min-h-[34px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[11px] font-bold text-white shadow-sm"
+                className="tactile-press inline-flex min-h-[40px] flex-1 items-center justify-center gap-2 rounded-full px-4 text-xs font-bold text-white shadow-md"
               >
-                <CalendarPlus className="h-3.5 w-3.5" />
-                <span>
-                  Schedule S{nextQueued.orderNum} on {formatShortDateISO(selectedDateISO)}
+                <CalendarPlus className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  Schedule S{nextQueued.orderNum} ({formatDuration(nextQueued.durationMins)}) on {formatShortDateISO(selectedDateISO)}
                 </span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                haptics.tap();
-                onSuggestSlot(task, nextQueued.orderNum, nextQueued.slot);
-              }}
-              className="ios-glass-control tactile-press inline-flex min-h-[34px] items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-blue-700 dark:text-cyan-300"
-            >
-              <Clock className="h-3 w-3" />
-              <span>Auto S{nextQueued.orderNum}</span>
-            </button>
+            {onSuggestSlot && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.tap();
+                  onSuggestSlot(task, nextQueued.orderNum, nextQueued.slot);
+                }}
+                className="ios-glass-control tactile-press inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-blue-700 dark:text-cyan-300"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Auto-Fit S{nextQueued.orderNum}</span>
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* Queued Sessions Strip */}
+      {/* Queued Unscheduled Sessions Pill Strip */}
       {queuedSessions.length > 0 && (
-        <div className="ios-glass rounded-[20px] border border-white/45 px-3 py-2.5 dark:border-sky-300/15">
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-[#0B234A]/58 dark:text-sky-200/62">
-            Queued (Tap to schedule)
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="ios-glass rounded-[24px] border border-white/55 p-3.5 dark:border-sky-300/18">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-[#0B234A]/65 dark:text-sky-200/70">
+              Queued Unscheduled ({queuedSessions.length})
+            </span>
+            <span className="text-[10px] text-[#0B234A]/55 dark:text-sky-200/60">
+              Tap any to place on {formatShortDateISO(selectedDateISO)}
+            </span>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
             {queuedSessions.map((q) => (
               <button
                 key={q.slot.id}
@@ -550,12 +569,13 @@ export const SeriesCalendarCard = memo(function SeriesCalendarCard({
                     onSuggestSlot(task, q.orderNum, q.slot);
                   }
                 }}
-                className="ios-glass-control tactile-press inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-semibold text-[#07142B] dark:text-sky-100"
+                className="ios-glass-control tactile-press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-[#07142B] dark:text-sky-100"
               >
-                <span className="font-bold" style={{ color: accentHex }}>
+                <span className="font-extrabold" style={{ color: accentHex }}>
                   S{q.orderNum}
                 </span>
-                <span className="max-w-[120px] truncate">{q.slot.title}</span>
+                <span className="max-w-[140px] truncate">{q.slot.title}</span>
+                <span className="text-[10px] opacity-75">({formatDuration(q.durationMins)})</span>
               </button>
             ))}
           </div>

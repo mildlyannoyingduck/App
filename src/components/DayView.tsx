@@ -920,8 +920,7 @@ export const DayView = memo(function DayView({
 
     for (const s of todaySlots) {
       if (s.category !== 'class') continue;
-      const start = toMinutes(s.startTime);
-      const end = s.endTime === '00:00' && start > 0 ? 1440 : toMinutes(s.endTime);
+      const end = toExtendedEndMinutes(s.startTime, s.endTime);
       if (end <= currentMinuteOfDay) continue;
       result.push({
         slot: s,

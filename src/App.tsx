@@ -874,8 +874,22 @@ export default function App() {
     saveManualLockUntil(0);
   }, []);
 
+  const engineSlots = useMemo(() => {
+    const yesterdayISO = addDaysISO(todayISO, -1);
+    const yesterdayDow = getDayOfWeek(parseISODateLocal(yesterdayISO));
+    const resolver = { anchor: fridayAnchor, overrides: fridayOverrides };
+    const existingIds = new Set(activeSlots.map((s) => s.id));
+    const carryover = slots.filter((s) => {
+      if (s.isUnscheduled || existingIds.has(s.id)) return false;
+      if (toExtendedEndMinutes(s.startTime, s.endTime) <= 1440) return false;
+      if (s.specificDateISO) return s.specificDateISO === yesterdayISO;
+      return s.day === yesterdayDow && isSlotActiveOnDate(s, resolver, yesterdayISO);
+    });
+    return carryover.length > 0 ? [...activeSlots, ...carryover] : activeSlots;
+  }, [activeSlots, slots, todayISO, fridayAnchor, fridayOverrides]);
+
   const { now, activeLock, reminderToast, dismissReminderToast } = useScheduleEngine(
-    activeSlots,
+    engineSlots,
     manualLockUntil,
     clearExpiredManualLock,
   );
@@ -2042,21 +2056,44 @@ export default function App() {
   );
 
   const liveBanner = useMemo((): { text: string; subject: SubjectId } | null => {
+    const todayStr = getTodayISO(now);
+    const yesterdayStr = addDaysISO(todayStr, -1);
     const todayDow = getDayOfWeek(now);
+    const yesterdayDow = getDayOfWeek(parseISODateLocal(yesterdayStr));
     const currMin = now.getHours() * 60 + now.getMinutes();
+
+    const runningYesterdayTail = engineSlots.find((s) => {
+      if (s.isUnscheduled) return false;
+      const matchesYesterday = s.specificDateISO
+        ? s.specificDateISO === yesterdayStr
+        : s.day === yesterdayDow;
+      if (!matchesYesterday) return false;
+      const extEnd = toExtendedEndMinutes(s.startTime, s.endTime);
+      return extEnd > 1440 && currMin < extEnd - 1440;
+    });
+    if (runningYesterdayTail) {
+      const extEnd = toExtendedEndMinutes(
+        runningYesterdayTail.startTime,
+        runningYesterdayTail.endTime,
+      );
+      return {
+        text: `${runningYesterdayTail.title} · ${formatDuration(extEnd - 1440 - currMin)} left`,
+        subject: runningYesterdayTail.subject,
+      };
+    }
+
     const todaySlots = activeSlots
-      .filter((s) => s.day === todayDow)
+      .filter((s) => (s.specificDateISO ? s.specificDateISO === todayStr : s.day === todayDow))
       .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
 
     const running = todaySlots.find((s) => {
       const start = toMinutes(s.startTime);
-      const end = s.endTime === '00:00' && start > 0 ? 1440 : toMinutes(s.endTime);
+      const end = toExtendedEndMinutes(s.startTime, s.endTime);
       return currMin >= start && currMin < end;
     });
 
     if (running) {
-      const start = toMinutes(running.startTime);
-      const end = running.endTime === '00:00' && start > 0 ? 1440 : toMinutes(running.endTime);
+      const end = toExtendedEndMinutes(running.startTime, running.endTime);
       return {
         text: `${running.title} · ${formatDuration(end - currMin)} left`,
         subject: running.subject,
@@ -2072,7 +2109,7 @@ export default function App() {
       };
     }
     return null;
-  }, [activeSlots, now]);
+  }, [activeSlots, engineSlots, now]);
 
   const recalcDayLog = useCallback(
     (
@@ -4128,7 +4165,7 @@ export default function App() {
         slots,
         { anchor: fridayAnchor, overrides: fridayOverrides },
         dateISO,
-      ).filter((s) => s.day === dow);
+      ).filter((s) => (s.specificDateISO ? s.specificDateISO === dateISO : s.day === dow));
       const completedSet = new Set(dailyLogs[dateISO]?.completedSlotIds ?? []);
 
       for (const slot of daySlots) {
@@ -4137,11 +4174,17 @@ export default function App() {
         if (progression.checkIns[key] || completedSet.has(slot.id) || dismissedCheckInKeys.has(key)) {
           continue;
         }
-        const startMin = toMinutes(slot.startTime);
-        const endMin =
-          slot.endTime === '00:00' && startMin > 0 ? 1440 : toMinutes(slot.endTime);
-        if (!checkEndPassed || currMin >= endMin) {
-          queue.push({ key, dateISO, slot });
+        const endMin = toExtendedEndMinutes(slot.startTime, slot.endTime);
+        if (checkEndPassed) {
+          // Today's slot: wait until the true extended end (overnight slots have endMin > 1440)
+          if (currMin >= endMin) {
+            queue.push({ key, dateISO, slot });
+          }
+        } else {
+          // Yesterday's slot: if it spilled past midnight, wait until today passes its overnight end
+          if (endMin <= 1440 || currMin >= endMin - 1440) {
+            queue.push({ key, dateISO, slot });
+          }
         }
       }
     }

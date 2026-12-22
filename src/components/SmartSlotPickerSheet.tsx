@@ -168,7 +168,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     const startMode = target.initialMode ?? 'auto';
     const initCount = Math.max(
       1,
-      Math.min(21, target.batchDayIndices?.length ?? target.defaultSessionCount ?? 1),
+      target.batchDayIndices?.length ?? target.defaultSessionCount ?? 1,
     );
     setDurMins(initDur);
     setMode(startMode);
@@ -210,16 +210,21 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     if (horizonMode === 'span-2w') return 14;
     if (horizonMode === 'span-3w') return 21;
     if (horizonMode === 'span-4w') return 28;
-    // Auto Span: pace comfortably (~3 sessions/week default, min 14d, max 56d)
-    let span = Math.min(56, Math.max(14, Math.ceil(sessionCount / 3) * 7));
+    // Auto Span: pace comfortably (~3 sessions/week default, min 14d, up to 365d)
+    let span = Math.min(365, Math.max(14, Math.ceil(sessionCount / 3) * 7));
+    if (excludedDays.length > 0 && excludedDays.length < 7) {
+      const usablePerWeek = 7 - excludedDays.length;
+      const minNeededSpan = Math.ceil((sessionCount / usablePerWeek) * 7) + 7;
+      span = Math.min(365, Math.max(span, minNeededSpan));
+    }
     if (target?.deadlineISO) {
       const dlDays = diffDaysISO(todayISO, target.deadlineISO) + 1;
-      if (dlDays >= 7 && dlDays < span) {
-        span = Math.max(7, dlDays);
+      if (dlDays >= 1 && dlDays < span) {
+        span = Math.max(1, dlDays);
       }
     }
     return span;
-  }, [horizonMode, sessionCount, target?.deadlineISO, todayISO]);
+  }, [horizonMode, sessionCount, excludedDays.length, target?.deadlineISO, todayISO]);
 
   const weekHeatmap = useMemo(() => {
     if (!open) return [];
@@ -894,10 +899,9 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
                     </span>
                     <button
                       type="button"
-                      disabled={sessionCount >= 21}
                       onClick={() => {
                         haptics.tick();
-                        const nextCnt = Math.min(21, sessionCount + 1);
+                        const nextCnt = sessionCount + 1;
                         setSessionCount(nextCnt);
                         if (nextCnt >= 4 && horizonMode === 'this-week') {
                           setHorizonMode('auto-span');

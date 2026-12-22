@@ -872,7 +872,7 @@ export const PlannerView = memo(function PlannerView({
 
     const clampedDays = pickedTemplate
       ? Math.max(1, pickedTemplate.sessions.length)
-      : Math.max(1, Math.min(21, Math.round(newPlannedDays) || 1));
+      : Math.max(1, Math.round(newPlannedDays) || 1);
     const targetHoursNum = parseFloat(newTargetHours);
 
     const created: StudyTask = {
@@ -2694,11 +2694,10 @@ export const PlannerView = memo(function PlannerView({
               <input
                 type="number"
                 min={1}
-                max={21}
                 value={newPlannedDays}
                 onChange={(e) => {
                   newDaysTouchedRef.current = true;
-                  setNewPlannedDays(Math.max(1, Math.min(21, Math.round(Number(e.target.value) || 1))));
+                  setNewPlannedDays(Math.max(1, Math.round(Number(e.target.value) || 1)));
                 }}
                 aria-label="Custom planned days or sessions"
                 className="ios-glass-control tabular-nums min-h-[42px] w-16 rounded-full px-2 text-center text-xs font-bold focus:outline-none"

@@ -2,9 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isSchoolSlot } from '../data/previewData';
 import { sendNativeNotification } from '../native/thisWeekBridge';
 import { ActiveLockInfo, TimetableSlot } from '../types';
-import { getDayOfWeek, getTodayISO } from '../utils/dateUtils';
+import { addDaysISO, getDayOfWeek, getTodayISO } from '../utils/dateUtils';
 import { loadNotifiedKeys, saveNotifiedKeys } from '../utils/storage';
-import { formatTime12h, getSessionIntervalWindow, toMinutes } from '../utils/timeUtils';
+import {
+  formatTime12h,
+  getSessionIntervalWindow,
+  toExtendedEndMinutes,
+  toMinutes,
+} from '../utils/timeUtils';
 
 export interface UpcomingReminderToast {
   id: string;
@@ -43,30 +48,62 @@ function computeActiveLock(
 ): ActiveLockInfo {
   const nowMs = now.getTime();
   const todayDow = getDayOfWeek(now);
+  const todayISO = getTodayISO(now);
+  const yesterdayISO = addDaysISO(todayISO, -1);
+  const yesterdayDow = getDayOfWeek(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
   const currentMin = now.getHours() * 60 + now.getMinutes();
 
+  let matchedIsYesterdayTail = false;
   const activeSlot = slots.find((slot) => {
-    if (slot.day !== todayDow || !slot.autoBlock || isSchoolSlot(slot)) return false;
+    if (slot.isUnscheduled || !slot.autoBlock || isSchoolSlot(slot)) return false;
     const startMin = toMinutes(slot.startTime);
-    const endMin = slot.endTime === '00:00' && startMin > 0 ? 1440 : toMinutes(slot.endTime);
-    if (currentMin < startMin || currentMin >= endMin) return false;
-    const iv = getSessionIntervalWindow(slot);
-    if (iv && currentMin >= iv.startMin && currentMin < iv.endMin) {
-      return false;
+    const endMin = toExtendedEndMinutes(slot.startTime, slot.endTime);
+
+    const matchesToday = slot.specificDateISO
+      ? slot.specificDateISO === todayISO
+      : slot.day === todayDow;
+    if (matchesToday && currentMin >= startMin && currentMin < endMin) {
+      const iv = getSessionIntervalWindow(slot);
+      if (iv && currentMin >= iv.startMin && currentMin < iv.endMin) {
+        return false;
+      }
+      matchedIsYesterdayTail = false;
+      return true;
     }
-    return true;
+
+    if (endMin > 1440) {
+      const matchesYesterday = slot.specificDateISO
+        ? slot.specificDateISO === yesterdayISO
+        : slot.day === yesterdayDow;
+      if (matchesYesterday && currentMin < endMin - 1440) {
+        const iv = getSessionIntervalWindow(slot);
+        const virtualMin = currentMin + 1440;
+        if (iv && virtualMin >= iv.startMin && virtualMin < iv.endMin) {
+          return false;
+        }
+        matchedIsYesterdayTail = true;
+        return true;
+      }
+    }
+
+    return false;
   });
 
   let slotEndMs = 0;
   let slotUntilLabel = '';
   if (activeSlot) {
     const iv = getSessionIntervalWindow(activeSlot);
+    const virtualNowMin = matchedIsYesterdayTail ? currentMin + 1440 : currentMin;
     const nextLockBoundary =
-      iv && currentMin < iv.startMin ? iv.startTime : activeSlot.endTime;
+      iv && virtualNowMin < iv.startMin ? iv.startTime : activeSlot.endTime;
     slotUntilLabel = formatTime12h(nextLockBoundary);
     const startMin = toMinutes(activeSlot.startTime);
-    const boundaryMin =
-      nextLockBoundary === '00:00' && startMin > 0 ? 1440 : toMinutes(nextLockBoundary);
+    let boundaryMin = toExtendedEndMinutes(activeSlot.startTime, nextLockBoundary);
+    if (matchedIsYesterdayTail) {
+      boundaryMin = Math.max(currentMin, boundaryMin - 1440);
+    } else if (nextLockBoundary === '00:00' && startMin > 0) {
+      boundaryMin = 1440;
+    }
     const endDate = new Date(
       now.getFullYear(),
       now.getMonth(),
@@ -143,53 +180,90 @@ export function useScheduleEngine(
         // Check 10-minute pre-slot notification once per minute
         const todayDow = getDayOfWeek(current);
         const todayISO = getTodayISO(current);
+        const yesterdayISO = addDaysISO(todayISO, -1);
+        const yesterdayDow = getDayOfWeek(
+          new Date(current.getFullYear(), current.getMonth(), current.getDate() - 1),
+        );
         const currentMin = current.getHours() * 60 + current.getMinutes();
 
         const notified = loadNotifiedKeys();
         let updated = false;
 
         for (const slot of slots) {
-          if (slot.day !== todayDow) continue;
+          if (slot.isUnscheduled) continue;
           const startMin = toMinutes(slot.startTime);
-          const endMin =
-            slot.endTime === '00:00' && startMin > 0 ? 1440 : toMinutes(slot.endTime);
-          const minsUntil = startMin - currentMin;
-          const notifyKey = `${todayISO}:${slot.id}`;
+          const endMin = toExtendedEndMinutes(slot.startTime, slot.endTime);
 
-          if (minsUntil > 0 && minsUntil <= 10 && !notified[notifyKey]) {
-            notified[notifyKey] = true;
-            updated = true;
+          const matchesToday = slot.specificDateISO
+            ? slot.specificDateISO === todayISO
+            : slot.day === todayDow;
+          if (matchesToday) {
+            const minsUntil = startMin - currentMin;
+            const notifyKey = `${todayISO}:${slot.id}`;
 
-            const alertTitle = `Starting in ${minsUntil} min: ${slot.title}`;
-            const alertBody = `${slot.subtitle} · ${formatTime12h(slot.startTime)}`;
+            if (minsUntil > 0 && minsUntil <= 10 && !notified[notifyKey]) {
+              notified[notifyKey] = true;
+              updated = true;
 
-            setReminderToast({
-              id: notifyKey,
-              title: alertTitle,
-              subtitle: slot.subtitle,
-              startTime: formatTime12h(slot.startTime),
-            });
-            playGentleChime();
-            void sendNativeNotification(alertTitle, alertBody);
+              const alertTitle = `Starting in ${minsUntil} min: ${slot.title}`;
+              const alertBody = `${slot.subtitle} · ${formatTime12h(slot.startTime)}`;
+
+              setReminderToast({
+                id: notifyKey,
+                title: alertTitle,
+                subtitle: slot.subtitle,
+                startTime: formatTime12h(slot.startTime),
+              });
+              playGentleChime();
+              void sendNativeNotification(alertTitle, alertBody);
+            }
+
+            if (endMin <= 1440) {
+              const endKey = `${todayISO}::end::${slot.id}`;
+              const minsSinceEnd = currentMin - endMin;
+              if (minsSinceEnd >= 0 && minsSinceEnd <= 2 && !notified[endKey]) {
+                notified[endKey] = true;
+                updated = true;
+
+                const endTitle = `Did you finish? · ${slot.title}`;
+                const endBody = `Ended at ${formatTime12h(slot.endTime)} · Claim XP or rescue if missed.`;
+
+                setReminderToast({
+                  id: endKey,
+                  title: endTitle,
+                  subtitle: slot.isRescueSlot ? 'Rescue Chance (1x)' : 'Session Check-In',
+                  startTime: formatTime12h(slot.endTime),
+                });
+                playGentleChime();
+                void sendNativeNotification(endTitle, endBody);
+              }
+            }
           }
 
-          const endKey = `${todayISO}::end::${slot.id}`;
-          const minsSinceEnd = currentMin - endMin;
-          if (minsSinceEnd >= 0 && minsSinceEnd <= 2 && !notified[endKey]) {
-            notified[endKey] = true;
-            updated = true;
+          if (endMin > 1440) {
+            const matchesYesterday = slot.specificDateISO
+              ? slot.specificDateISO === yesterdayISO
+              : slot.day === yesterdayDow;
+            if (matchesYesterday) {
+              const endKey = `${yesterdayISO}::end::${slot.id}`;
+              const minsSinceEnd = currentMin - (endMin - 1440);
+              if (minsSinceEnd >= 0 && minsSinceEnd <= 2 && !notified[endKey]) {
+                notified[endKey] = true;
+                updated = true;
 
-            const endTitle = `Did you finish? · ${slot.title}`;
-            const endBody = `Ended at ${formatTime12h(slot.endTime)} · Claim XP or rescue if missed.`;
+                const endTitle = `Did you finish? · ${slot.title}`;
+                const endBody = `Ended at ${formatTime12h(slot.endTime)} · Claim XP or rescue if missed.`;
 
-            setReminderToast({
-              id: endKey,
-              title: endTitle,
-              subtitle: slot.isRescueSlot ? 'Rescue Chance (1x)' : 'Session Check-In',
-              startTime: formatTime12h(slot.endTime),
-            });
-            playGentleChime();
-            void sendNativeNotification(endTitle, endBody);
+                setReminderToast({
+                  id: endKey,
+                  title: endTitle,
+                  subtitle: slot.isRescueSlot ? 'Rescue Chance (1x)' : 'Session Check-In',
+                  startTime: formatTime12h(slot.endTime),
+                });
+                playGentleChime();
+                void sendNativeNotification(endTitle, endBody);
+              }
+            }
           }
         }
 
