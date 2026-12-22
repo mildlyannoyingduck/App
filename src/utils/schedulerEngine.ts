@@ -92,6 +92,37 @@ export function expandTimeExclusionsToBusyIntervals(
   return out;
 }
 
+interface TimePreferenceInterval {
+  startMin: number;
+  endMin: number;
+  label: string;
+}
+
+function expandTimeWindowsToIntervals(
+  windows?: TimeExclusionWindow[],
+): TimePreferenceInterval[] {
+  if (!windows || windows.length === 0) return [];
+  const out: TimePreferenceInterval[] = [];
+  for (const w of windows) {
+    const s = toMinutes(w.startTime);
+    const eRaw = toMinutes(w.endTime);
+    const label = w.label
+      ? `${w.label} window`
+      : `${formatTime12h(w.startTime)}–${formatTime12h(w.endTime)}`;
+    if (w.endTime === '00:00' && s > 0) {
+      out.push({ startMin: s, endMin: 1440, label });
+    } else if (eRaw > s) {
+      out.push({ startMin: s, endMin: eRaw, label });
+    } else if (eRaw < s) {
+      out.push({ startMin: s, endMin: 1440, label });
+      if (eRaw > 0) {
+        out.push({ startMin: 0, endMin: eRaw, label });
+      }
+    }
+  }
+  return out;
+}
+
 export interface SlotTravelVisual {
   slotId: string;
   beforeStartMin: number | null;
@@ -471,6 +502,7 @@ function findDayCandidates(options: {
   daysUntilDeadline?: number | null;
   allowOvernight?: boolean;
   preferredStartMin?: number;
+  preferredTimeWindows?: TimeExclusionWindow[];
 }): DayCandidate[] {
   const {
     slots,
@@ -487,7 +519,9 @@ function findDayCandidates(options: {
     daysUntilDeadline = null,
     allowOvernight = false,
     preferredStartMin,
+    preferredTimeWindows,
   } = options;
+  const prefIntervals = expandTimeWindowsToIntervals(preferredTimeWindows);
 
   const busy = getDayBusyIntervals(slots, day, extraBusy, prevDaySlots);
   const ranges = getSearchRanges(pref);
@@ -561,6 +595,19 @@ function findDayCandidates(options: {
         const snappedPref = Math.round(preferredStartMin / 5) * 5;
         if (snappedPref + durationMins <= gap.end && !anchors.includes(snappedPref)) {
           anchors.push(snappedPref);
+        }
+      }
+      if (prefIntervals.length > 0) {
+        for (const pWin of prefIntervals) {
+          const targetStart = Math.max(gap.start, pWin.startMin);
+          const snappedTarget = Math.ceil(targetStart / 5) * 5;
+          if (
+            snappedTarget < pWin.endMin &&
+            snappedTarget + durationMins <= gap.end &&
+            !anchors.includes(snappedTarget)
+          ) {
+            anchors.push(snappedTarget);
+          }
         }
       }
       if (pref === 'any' || pref === 'late-night') {
@@ -650,6 +697,24 @@ function findDayCandidates(options: {
         if (pref === 'any' && importance !== 'urgent' && startMin === 0 && preferredStartMin === undefined) {
           score -= 16;
         }
+        if (prefIntervals.length > 0) {
+          const clampedEndForPref = Math.min(1440, endMin);
+          const fullMatch = prefIntervals.find(
+            (pWin) => startMin >= pWin.startMin && clampedEndForPref <= pWin.endMin,
+          );
+          const startMatch =
+            fullMatch ??
+            prefIntervals.find((pWin) => startMin >= pWin.startMin && startMin < pWin.endMin);
+          if (fullMatch) {
+            score += 280;
+            reason = `In preferred ${fullMatch.label}`;
+          } else if (startMatch) {
+            score += 210;
+            reason = `Starts in preferred ${startMatch.label}`;
+          } else {
+            score -= 120;
+          }
+        }
         if (preferredStartMin !== undefined) {
           const rawDist = Math.abs(startMin - preferredStartMin);
           const circDist = Math.min(rawDist, 1440 - rawDist);
@@ -707,6 +772,7 @@ export function suggestSlotsForTask(options: {
   maxDateISO?: string;
   minStartTimeOnMinDate?: string;
   preferredStartMin?: number;
+  preferredTimeWindows?: TimeExclusionWindow[];
 }): SlotSuggestion[] {
   const {
     slots,
@@ -729,6 +795,7 @@ export function suggestSlotsForTask(options: {
     maxDateISO,
     minStartTimeOnMinDate,
     preferredStartMin,
+    preferredTimeWindows,
   } = options;
 
   const excludedBusy = expandTimeExclusionsToBusyIntervals(excludedTimeWindows);
@@ -788,6 +855,7 @@ export function suggestSlotsForTask(options: {
       daysUntilDeadline,
       allowOvernight,
       preferredStartMin,
+      preferredTimeWindows,
     });
 
     const dateTag = dateISO === todayISO ? 'Today' : `${day} ${formatShortDateISO(dateISO)}`;
@@ -865,6 +933,7 @@ export function suggestMultiSessionPlan(options: {
   allowOvernight?: boolean;
   excludedDays?: DayOfWeek[];
   excludedTimeWindows?: TimeExclusionWindow[];
+  preferredTimeWindows?: TimeExclusionWindow[];
 }): SlotSuggestion[] {
   const {
     slots,
@@ -884,6 +953,7 @@ export function suggestMultiSessionPlan(options: {
     allowOvernight = false,
     excludedDays = [],
     excludedTimeWindows = [],
+    preferredTimeWindows,
   } = options;
 
   const plan: SlotSuggestion[] = [];
@@ -912,6 +982,7 @@ export function suggestMultiSessionPlan(options: {
       allowOvernight,
       excludedDays,
       excludedTimeWindows,
+      preferredTimeWindows,
     });
 
     const best = cands[0];
@@ -957,6 +1028,7 @@ export function suggestMultiDaySeriesSlots(options: {
   maxSessionsPerWeek?: number;
   maxSessionsPerDay?: number;
   preferredStartMin?: number;
+  preferredTimeWindows?: TimeExclusionWindow[];
   spreadAcrossWeeks?: boolean;
   deadlineISO?: string;
   importance?: TaskImportance;
@@ -981,6 +1053,7 @@ export function suggestMultiDaySeriesSlots(options: {
     maxSessionsPerWeek,
     maxSessionsPerDay,
     preferredStartMin,
+    preferredTimeWindows,
     spreadAcrossWeeks,
     deadlineISO,
     importance = 'medium',
@@ -1133,6 +1206,7 @@ export function suggestMultiDaySeriesSlots(options: {
         daysUntilDeadline,
         allowOvernight,
         preferredStartMin,
+        preferredTimeWindows,
       });
 
       const sibBound = siblingDateBoundsByOrder?.[seriesDayIdx];

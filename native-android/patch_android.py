@@ -2,7 +2,7 @@
 """
 Patches the Capacitor-generated `android/` project with This Week's native
 Samsung Galaxy A07 blocker service, strict lock screen, 10-min exact alarms,
-required AndroidManifest.xml permissions/components, v8.1.2 version bump, and
+required AndroidManifest.xml permissions/components, v8.1.6 version bump, and
 custom home-screen launcher icons generated directly from public/pwa-512x512.png.
 """
 
@@ -54,11 +54,11 @@ def bump_version() -> None:
         return
     with open(BUILD_GRADLE_PATH, "r", encoding="utf-8") as f:
         content = f.read()
-    content = re.sub(r"versionCode\s+\d+", "versionCode 47", content, count=1)
-    content = re.sub(r'versionName\s+"[^"]+"', 'versionName "8.1.2"', content, count=1)
+    content = re.sub(r"versionCode\s+\d+", "versionCode 51", content, count=1)
+    content = re.sub(r'versionName\s+"[^"]+"', 'versionName "8.1.6"', content, count=1)
     with open(BUILD_GRADLE_PATH, "w", encoding="utf-8") as f:
         f.write(content)
-    print("Updated Android app version to 8.1.2 (versionCode 47)")
+    print("Updated Android app version to 8.1.6 (versionCode 51)")
 
 
 def generate_launcher_icons() -> None:

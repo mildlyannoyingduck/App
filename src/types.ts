@@ -698,3 +698,27 @@ export interface WealthState {
   };
 }
 
+export type GoalType = 'hours' | 'papers' | 'streak' | 'series' | 'custom';
+export type GoalTimeframe = 'daily' | 'weekly' | 'monthly' | 'deadline' | 'all-time';
+export type GoalHoursScope = 'total' | 'class' | 'self-study';
+export type GoalPaperMetric = 'count' | 'avg-score';
+
+export interface StudyGoal {
+  id: string;
+  title: string;
+  type: GoalType;
+  timeframe: GoalTimeframe;
+  targetValue: number;
+  unitLabel: string;
+  subject?: SubjectId | 'all';
+  hoursScope?: GoalHoursScope;
+  paperMetric?: GoalPaperMetric;
+  linkedTaskId?: string;
+  currentManualValue?: number;
+  deadlineISO?: string;
+  recurring?: boolean;
+  rewardCashUsd?: number;
+  claimedPeriodKeys?: string[];
+  createdAtISO: string;
+  archived?: boolean;
+}

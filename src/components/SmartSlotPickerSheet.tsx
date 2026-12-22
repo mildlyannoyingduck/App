@@ -64,6 +64,7 @@ import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './F
 import { GlassTimePicker } from './GlassTimePicker';
 import { PreflightBanner } from './SeriesSessionPrimitives';
 import { TimeExclusionPicker } from './TimeExclusionPicker';
+import { TimePreferencePicker } from './TimePreferencePicker';
 
 export interface SmartSlotPickerPayload {
   title: string;
@@ -138,7 +139,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
   const [mode, setMode] = useState<'auto' | 'manual'>('auto');
   const [durMins, setDurMins] = useState<number>(60);
   const [timePref, setTimePref] = useState<TimePreference>('any');
-  const [preferredTimeStr, setPreferredTimeStr] = useState<string>('');
+  const [preferredTimeWindows, setPreferredTimeWindows] = useState<TimeExclusionWindow[]>([]);
   const [horizonMode, setHorizonMode] = useState<HorizonMode>('this-week');
   const [maxPerWeekMode, setMaxPerWeekMode] = useState<MaxPerWeekMode>('auto');
   const [maxPerDayLimit, setMaxPerDayLimit] = useState<number>(0); // 0 = auto, 1-4 = slider cap
@@ -175,7 +176,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     setDurMins(initDur);
     setMode(startMode);
     setTimePref('any');
-    setPreferredTimeStr('');
+    setPreferredTimeWindows([]);
     setHorizonMode(initCount >= 4 ? 'auto-span' : initCount >= 2 ? 'span-2w' : 'this-week');
     setMaxPerWeekMode('auto');
     setMaxPerDayLimit(0);
@@ -240,11 +241,6 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     });
   }, [open, slots, fridayAnchor, fridayOverrides, resolvedScanWeekOffset]);
 
-  const preferredStartMin = useMemo(() => {
-    if (!preferredTimeStr || !/^\d{2}:\d{2}$/.test(preferredTimeStr)) return undefined;
-    return toMinutes(preferredTimeStr);
-  }, [preferredTimeStr]);
-
   const suggestions = useMemo(() => {
     if (!open || !target) return [];
     const targetDays = getWeekDaysForOffset(resolvedScanWeekOffset, new Date());
@@ -258,7 +254,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
       subject: target.subject,
       durationMins: durMins,
       timePreference: timePref,
-      preferredStartMin,
+      preferredTimeWindows,
       autoBlockDefault: target.autoBlockDefault ?? true,
       fridayWeekMode: fridayMode,
       fridayAnchor,
@@ -288,7 +284,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     slots,
     durMins,
     timePref,
-    preferredStartMin,
+    preferredTimeWindows,
     scanSpin,
     allowOvernight,
     excludedDays,
@@ -362,7 +358,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
             sessionDurationsByDay: mergedDurations,
             sessionNamesByDay: target.sessionNamesByDay,
             timePreference: timePref,
-            preferredStartMin,
+            preferredTimeWindows,
             autoBlockDefault: target.autoBlockDefault ?? true,
             fridayWeekMode: fridayMode,
             fridayAnchor,
@@ -407,7 +403,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
           subject: target.subject,
           durationMins: mergedDurations[idx] ?? sug.durationMins,
           timePreference: timePref,
-          preferredStartMin,
+          preferredTimeWindows,
           autoBlockDefault: target.autoBlockDefault ?? true,
           fridayWeekMode: fridayMode,
           fridayAnchor,
@@ -454,7 +450,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     slots,
     durMins,
     timePref,
-    preferredStartMin,
+    preferredTimeWindows,
     allowOvernight,
     excludedDays,
     excludedTimeWindows,
@@ -569,6 +565,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
       allowOvernight,
       excludedDays,
       excludedTimeWindows,
+      preferredTimeWindows,
     });
     setSplitPreviewPlan(plan);
   };
@@ -762,45 +759,15 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
               ))}
             </div>
 
-            {/* Preferred Specific Start Time */}
-            <div className="ios-glass-control flex items-center justify-between gap-2 rounded-full px-3 py-1.5">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Clock className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-cyan-300" />
-                <span className="truncate text-[11px] font-semibold text-[#07142B] dark:text-white">
-                  Preferred Time
-                </span>
-                <InfoTip
-                  title="Preferred Time"
-                  text="Auto-scheduler aims each suggestion as close as possible to this exact start time inside open gaps."
-                />
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <input
-                  type="time"
-                  value={preferredTimeStr}
-                  onChange={(e) => {
-                    haptics.tick();
-                    setPreferredTimeStr(e.target.value);
-                    setPickedIdx(0);
-                  }}
-                  aria-label="Preferred start time"
-                  className="tabular-nums rounded-full bg-white/60 px-2.5 py-0.5 text-[11px] font-bold text-[#07142B] focus:outline-none dark:bg-sky-950/60 dark:text-cyan-200"
-                />
-                {preferredTimeStr && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.tick();
-                      setPreferredTimeStr('');
-                      setPickedIdx(0);
-                    }}
-                    className="rounded-full px-1.5 py-0.5 text-[10px] font-semibold text-orange-600 dark:text-orange-300"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-            </div>
+            {/* Preferred Time Windows (preset chips + custom range picker) */}
+            <TimePreferencePicker
+              value={preferredTimeWindows}
+              onChange={(next) => {
+                setPreferredTimeWindows(next);
+                setSplitPreviewPlan(null);
+                setPickedIdx(0);
+              }}
+            />
 
             <div>
               <div className="mb-1 flex items-center justify-between gap-2">

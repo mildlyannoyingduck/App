@@ -21,6 +21,7 @@ import { CutSessionSheet } from './components/CutSessionSheet';
 import { DayView } from './components/DayView';
 import { CrystalSheet, useBodyScrollLock } from './components/FluidControls';
 import { FocusRushSheet } from './components/FocusRushSheet';
+import { GoalsOverlay } from './components/GoalsOverlay';
 import { LeagueCrest } from './components/LeagueCrest';
 import { LiveFocusSessionModal } from './components/LiveFocusSessionModal';
 import { MissedView } from './components/MissedView';
@@ -75,6 +76,7 @@ import {
   SlotCheckInEntry,
   SlotSuggestion,
   StudyChecklistItem,
+  StudyGoal,
   StudyTask,
   SubjectId,
   TabId,
@@ -102,6 +104,12 @@ import {
   getWeekDaysForOffset,
   parseISODateLocal,
 } from './utils/dateUtils';
+import {
+  evaluateStudyGoals,
+  loadStudyGoals,
+  saveStudyGoals,
+  summarizeGoals,
+} from './utils/goalsEngine';
 import { haptics } from './utils/haptics';
 import { installGlobalWaterRipples } from './utils/liquidMotion';
 import {
@@ -368,6 +376,8 @@ export default function App() {
   const [abilitiesOpen, setAbilitiesOpen] = useState<boolean>(false);
   const [examCountdownOpen, setExamCountdownOpen] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
+  const [goalsOpen, setGoalsOpen] = useState<boolean>(false);
+  const [goals, setGoals] = useState<StudyGoal[]>(() => loadStudyGoals());
   const [inspectDayRequest, setInspectDayRequest] = useState<{
     dateISO: string;
     nonce: number;
@@ -1027,6 +1037,10 @@ export default function App() {
   }, [tasks]);
 
   useEffect(() => {
+    saveStudyGoals(goals);
+  }, [goals]);
+
+  useEffect(() => {
     saveMissedLessons(missedItems);
   }, [missedItems]);
 
@@ -1287,6 +1301,22 @@ export default function App() {
 
   // Daily Valuation, Career Payroll, Sovereign Dividend & Milestone Achievements sync
   const liveTodayISO = getTodayISO(now);
+  const evaluatedGoals = useMemo(
+    () =>
+      evaluateStudyGoals({
+        goals,
+        todayISO: liveTodayISO,
+        slots,
+        dailyLogs,
+        papers,
+        tasks,
+        streakDays: progression.streakDays,
+        fridayAnchor,
+        fridayOverrides,
+      }),
+    [goals, liveTodayISO, slots, dailyLogs, papers, tasks, progression.streakDays, fridayAnchor, fridayOverrides],
+  );
+  const goalsSummary = useMemo(() => summarizeGoals(evaluatedGoals), [evaluatedGoals]);
   const lastWealthSyncSigRef = useRef<string>('');
   useEffect(() => {
     if (!vaultBootReady || !wealth.migrationCompleted) return;
@@ -4738,6 +4768,7 @@ export default function App() {
     setPermissionsOpen(false);
     setExamCountdownOpen(false);
     setLeaderboardOpen(false);
+    setGoalsOpen(false);
     setWeeklyFocusSuggestOpen(false);
     setAutoPlanOpen(false);
     setBounceBackOpen(false);
@@ -4768,6 +4799,70 @@ export default function App() {
     setLeaderboardOpen(true);
   }, [closeCompetingTopSheets]);
   const handleCloseLeaderboard = useCallback(() => setLeaderboardOpen(false), []);
+  const handleOpenGoals = useCallback(() => {
+    closeCompetingTopSheets();
+    setGoalsOpen(true);
+  }, [closeCompetingTopSheets]);
+  const handleCloseGoals = useCallback(() => setGoalsOpen(false), []);
+  const handleAddGoal = useCallback(
+    (draft: Omit<StudyGoal, 'id' | 'createdAtISO'>) => {
+      const next: StudyGoal = {
+        ...draft,
+        id: `goal-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAtISO: liveTodayISO,
+        claimedPeriodKeys: draft.claimedPeriodKeys ?? [],
+      };
+      setGoals((prev) => [next, ...prev]);
+    },
+    [liveTodayISO],
+  );
+  const handleUpdateGoal = useCallback((updated: StudyGoal) => {
+    setGoals((prev) => prev.map((g) => (g.id === updated.id ? updated : g)));
+  }, []);
+  const handleDeleteGoal = useCallback((goalId: string) => {
+    setGoals((prev) => prev.filter((g) => g.id !== goalId));
+  }, []);
+  const handleAdjustManualGoal = useCallback((goalId: string, delta: number) => {
+    setGoals((prev) =>
+      prev.map((g) =>
+        g.id === goalId
+          ? { ...g, currentManualValue: Math.max(0, (g.currentManualValue ?? 0) + delta) }
+          : g,
+      ),
+    );
+  }, []);
+  const handleClaimGoalReward = useCallback(
+    (goalId: string, periodKey: string, rewardUsd: number, goalTitle: string) => {
+      if (rewardUsd <= 0) return;
+      const sourceKey = `goal:${goalId}:${periodKey}`;
+      setGoals((prev) =>
+        prev.map((g) => {
+          if (g.id !== goalId) return g;
+          const existing = g.claimedPeriodKeys ?? [];
+          if (existing.includes(periodKey)) return g;
+          return { ...g, claimedPeriodKeys: [...existing, periodKey] };
+        }),
+      );
+      setWealth((prev) => {
+        if (prev.rewardedSources[sourceKey]) return prev;
+        const res = recordWealthEvent(prev, {
+          sourceKey,
+          category: 'study_earning',
+          title: `Goal Bonus: ${goalTitle}`,
+          amountUsd: rewardUsd,
+          exchangeRateSnapshot: fxRateRef.current.usdToLkr,
+          eligibleForStreakMultiplier: false,
+          streakDays: progressionRef.current.streakDays,
+          overtime2x: false,
+        });
+        if (res.appliedAmountUsd > 0) {
+          showLeagueBanner(`Goal Bonus: ${goalTitle} (+${formatUsdFull(res.appliedAmountUsd)})`, 'win');
+        }
+        return res.nextState;
+      });
+    },
+    [showLeagueBanner],
+  );
   const handleInspectDateFromLeaderboard = useCallback(
     (dateISO: string) => {
       setLeaderboardOpen(false);
@@ -5491,6 +5586,8 @@ export default function App() {
               onOpenAbilities={handleOpenAbilities}
               onOpenExamCountdown={handleOpenExamCountdown}
               onOpenLeaderboard={handleOpenLeaderboard}
+              goalsSummary={goalsSummary}
+              onOpenGoals={handleOpenGoals}
               inspectDateRequest={inspectDayRequest}
               onOpenWeeklyFocusSuggest={handleOpenWeeklyFocusSuggest}
               onAcceptWeeklyFocusPlan={handleAcceptAndScheduleWeeklyFocus}
@@ -5761,6 +5858,29 @@ export default function App() {
               fridayOverrides={fridayOverrides}
               onClose={handleCloseLeaderboard}
               onInspectDate={handleInspectDateFromLeaderboard}
+            />
+          </ViewErrorBoundary>
+        )}
+
+        {goalsOpen && (
+          <ViewErrorBoundary
+            modalMode
+            resetKey={`goals-${String(goalsOpen)}`}
+            onRecover={handleCloseGoals}
+          >
+            <GoalsOverlay
+              open
+              todayISO={liveTodayISO}
+              goals={goals}
+              evaluatedGoals={evaluatedGoals}
+              summary={goalsSummary}
+              tasks={tasks}
+              onClose={handleCloseGoals}
+              onAddGoal={handleAddGoal}
+              onUpdateGoal={handleUpdateGoal}
+              onDeleteGoal={handleDeleteGoal}
+              onAdjustManualGoal={handleAdjustManualGoal}
+              onClaimReward={handleClaimGoalReward}
             />
           </ViewErrorBoundary>
         )}

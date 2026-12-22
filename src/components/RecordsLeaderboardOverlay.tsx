@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Award,
+  BarChart3,
   BookOpen,
   CalendarDays,
   ChevronDown,
@@ -23,6 +24,7 @@ import {
   FridayAnchor,
   FridayWeekOverrides,
   PaperEntry,
+  SubjectId,
   TimetableSlot,
 } from '../types';
 import { haptics } from '../utils/haptics';
@@ -38,7 +40,7 @@ import {
   WeekRecordEntry,
 } from '../utils/studyRecords';
 import { formatDuration } from '../utils/timeUtils';
-import { LiquidSegmentedControl } from './FluidControls';
+import { InfoTip, LiquidSegmentedControl } from './FluidControls';
 
 interface RecordsLeaderboardOverlayProps {
   open: boolean;
@@ -57,6 +59,8 @@ const FILTER_OPTIONS: { id: LeaderboardFilter; label: string }[] = [
   { id: 'class', label: 'Class Hours' },
   { id: 'self-study', label: 'Self-Study' },
 ];
+
+const SUBJECT_ORDER: SubjectId[] = ['biology', 'physics', 'chemistry', 'other'];
 
 const FILTER_META: Record<
   LeaderboardFilter,
@@ -199,6 +203,83 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
   const currentWeekRank = currentWeekRankIdx >= 0 ? currentWeekRankIdx + 1 : null;
 
   const fMeta = FILTER_META[filter];
+  const activeFilterLabel =
+    FILTER_OPTIONS.find((o) => o.id === filter)?.label ?? 'All';
+
+  const allTimeStats = useMemo(() => {
+    let filteredMins = 0;
+    let totalSelfMins = 0;
+    let totalClassMins = 0;
+    let totalPaperMins = 0;
+    let activeDays = 0;
+    let sessionCount = 0;
+    let earliestDay: DayRecordEntry | null = null;
+    const subjectMins: Record<SubjectId, number> = {
+      biology: 0,
+      physics: 0,
+      chemistry: 0,
+      other: 0,
+    };
+
+    for (const d of records.allDays) {
+      totalSelfMins += d.selfMins;
+      totalClassMins += d.classMins;
+      totalPaperMins += d.paperMins;
+
+      const metric = getMetricMinutesForDay(d, filter);
+      if (metric > 0) {
+        filteredMins += metric;
+        activeDays += 1;
+        if (!earliestDay || d.dateISO < earliestDay.dateISO) {
+          earliestDay = d;
+        }
+      }
+
+      for (const ses of d.sessions) {
+        const matches =
+          filter === 'total' ||
+          (filter === 'class' && ses.category === 'class') ||
+          (filter === 'self-study' && ses.category !== 'class');
+        if (!matches) continue;
+        sessionCount += 1;
+        const key: SubjectId = ses.subject in subjectMins ? ses.subject : 'other';
+        subjectMins[key] += ses.minutes;
+      }
+    }
+
+    const activeWeeks = records.allWeeks.filter(
+      (w) => getMetricMinutesForWeek(w, filter) > 0,
+    ).length;
+
+    const avgPerActiveDay = activeDays > 0 ? Math.round(filteredMins / activeDays) : 0;
+    const avgPerWeek = activeWeeks > 0 ? Math.round(filteredMins / activeWeeks) : 0;
+
+    const subjectRows = SUBJECT_ORDER.map((id) => ({
+      id,
+      minutes: subjectMins[id],
+      label: SUBJECT_META[id]?.short ?? id,
+      bar: SUBJECT_META[id]?.bar ?? 'bg-violet-500',
+    })).filter((row) => row.minutes > 0);
+    subjectRows.sort((a, b) => b.minutes - a.minutes);
+
+    const totalSubjectMins = subjectRows.reduce((sum, r) => sum + r.minutes, 0);
+
+    return {
+      filteredMins,
+      totalSelfMins,
+      totalClassMins,
+      totalPaperMins,
+      activeDays,
+      activeWeeks,
+      avgPerActiveDay,
+      avgPerWeek,
+      sessionCount,
+      earliestLabel: earliestDay ? `Since ${earliestDay.shortDate}` : 'All History',
+      subjectRows,
+      totalSubjectMins,
+      decimalHours: (filteredMins / 60).toFixed(filteredMins >= 600 ? 0 : 1),
+    };
+  }, [records.allDays, records.allWeeks, filter]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -575,13 +656,11 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
         {/* Global Category Filter */}
         <section className="ios-glass rounded-[28px] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="flex items-center gap-1.5">
               <h1 className="text-sm font-bold text-[#07142B] dark:text-white sm:text-base">
                 {fMeta.title}
               </h1>
-              <p className="text-[11px] text-[#0B234A]/70 dark:text-sky-200/75">
-                {fMeta.subtitle}
-              </p>
+              <InfoTip title={fMeta.title} text={fMeta.subtitle} />
             </div>
             <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-bold ${fMeta.pillClass}`}>
               {filter === 'class' ? (
@@ -607,6 +686,118 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
             size="md"
             className="mt-3"
           />
+        </section>
+
+        {/* All-Time Stats Summary */}
+        <section className="ios-glass-hero rounded-[28px] p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <BarChart3 className={`h-4 w-4 ${fMeta.accentText}`} />
+              <h2 className="text-[11px] font-extrabold uppercase tracking-wider text-[#07142B] dark:text-white">
+                All-Time Stats
+              </h2>
+              <InfoTip
+                title="All-Time Stats"
+                text="Cumulative totals across every logged day, paper, and session for the active filter (Total Hours, Class Hours, or Self-Study). School hours are excluded."
+              />
+            </div>
+            <span className="ios-glass-control inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold text-[#0B234A]/75 dark:text-sky-200/80">
+              <span>{allTimeStats.earliestLabel}</span>
+            </span>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-baseline justify-between gap-2">
+            <div className="flex items-baseline gap-2">
+              <p className={`tabular-nums text-3xl font-extrabold tracking-tight sm:text-4xl ${fMeta.accentText}`}>
+                {formatCompactHours(allTimeStats.filteredMins)}
+              </p>
+              <span className="tabular-nums text-xs font-bold text-[#0B234A]/65 dark:text-sky-200/75">
+                {allTimeStats.decimalHours}h total
+              </span>
+            </div>
+            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10.5px] font-extrabold ${fMeta.pillClass}`}>
+              {activeFilterLabel}
+            </span>
+          </div>
+
+          <div className="mt-3.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="ios-glass-control rounded-[18px] px-3 py-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B234A]/60 dark:text-sky-200/65">
+                Active Days
+              </p>
+              <p className="tabular-nums mt-0.5 text-base font-extrabold text-[#07142B] dark:text-white">
+                {allTimeStats.activeDays}
+              </p>
+            </div>
+            <div className="ios-glass-control rounded-[18px] px-3 py-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B234A]/60 dark:text-sky-200/65">
+                Daily Avg
+              </p>
+              <p className="tabular-nums mt-0.5 text-base font-extrabold text-[#07142B] dark:text-white">
+                {formatCompactHours(allTimeStats.avgPerActiveDay)}
+              </p>
+            </div>
+            <div className="ios-glass-control rounded-[18px] px-3 py-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B234A]/60 dark:text-sky-200/65">
+                Weekly Avg
+              </p>
+              <p className="tabular-nums mt-0.5 text-base font-extrabold text-[#07142B] dark:text-white">
+                {formatCompactHours(allTimeStats.avgPerWeek)}
+              </p>
+            </div>
+            <div className="ios-glass-control rounded-[18px] px-3 py-2.5">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-[#0B234A]/60 dark:text-sky-200/65">
+                Sessions
+              </p>
+              <p className="tabular-nums mt-0.5 text-base font-extrabold text-[#07142B] dark:text-white">
+                {allTimeStats.sessionCount}
+              </p>
+            </div>
+          </div>
+
+          {filter === 'total' &&
+            renderSplitBar(allTimeStats.totalSelfMins, allTimeStats.totalClassMins)}
+
+          {filter === 'self-study' && allTimeStats.totalPaperMins > 0 && (
+            <div className="mt-2.5 flex items-center justify-between rounded-[14px] bg-blue-950/[0.04] px-3 py-1.5 text-[11px] font-semibold text-[#0B234A]/75 dark:bg-white/[0.05] dark:text-sky-200/80">
+              <span>Includes past papers</span>
+              <span className="tabular-nums font-bold text-emerald-700 dark:text-emerald-300">
+                {formatCompactHours(allTimeStats.totalPaperMins)}
+              </span>
+            </div>
+          )}
+
+          {allTimeStats.totalSubjectMins > 0 && (
+            <div className="mt-3 border-t border-blue-950/10 pt-3 dark:border-white/10">
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-blue-950/10 dark:bg-white/10">
+                {allTimeStats.subjectRows.map((row) => {
+                  const pct = (row.minutes / allTimeStats.totalSubjectMins) * 100;
+                  return (
+                    <div
+                      key={row.id}
+                      style={{ width: `${pct}%` }}
+                      className={`h-full transition-[width] duration-300 ${row.bar}`}
+                    />
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[10.5px] font-semibold text-[#0B234A]/80 dark:text-sky-200/85">
+                {allTimeStats.subjectRows.map((row) => {
+                  const pct = Math.round((row.minutes / allTimeStats.totalSubjectMins) * 100);
+                  return (
+                    <span key={row.id} className="inline-flex items-center gap-1.5">
+                      <span className={`h-2 w-2 rounded-full ${row.bar}`} />
+                      <span>{row.label}</span>
+                      <span className="tabular-nums font-bold text-[#07142B] dark:text-white">
+                        {formatCompactHours(row.minutes)}
+                      </span>
+                      <span className="tabular-nums opacity-65">{pct}%</span>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Dual Champion Spotlight: Best Day & Best Week */}
@@ -677,7 +868,7 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
               </>
             ) : (
               <div className="mt-4 py-4 text-xs text-[#0B234A]/70 dark:text-sky-200/75">
-                No {FILTER_OPTIONS.find((o) => o.id === filter)?.label.toLowerCase()} logged yet.
+                No {fMeta.title.toLowerCase()} logged yet.
               </div>
             )}
           </div>
@@ -748,7 +939,7 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
               </>
             ) : (
               <div className="mt-4 py-4 text-xs text-[#0B234A]/70 dark:text-sky-200/75">
-                No weekly {FILTER_OPTIONS.find((o) => o.id === filter)?.label.toLowerCase()} logged yet.
+                No weekly {fMeta.title.toLowerCase()} logged yet.
               </div>
             )}
           </div>
@@ -800,10 +991,10 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
                 <div className="ios-glass-control rounded-[22px] px-5 py-10 text-center">
                   <Trophy className="mx-auto h-7 w-7 text-[#0B234A]/35 dark:text-sky-200/40" />
                   <p className="mt-2 text-xs font-bold text-[#07142B] dark:text-white">
-                    No {FILTER_OPTIONS.find((o) => o.id === filter)?.label} recorded yet
+                    No {fMeta.title.toLowerCase()} recorded yet
                   </p>
                   <p className="mt-1 text-[11px] text-[#0B234A]/68 dark:text-sky-200/75">
-                    Complete or log sessions on your timetable or Today overview to rank your top days here.
+                    Log sessions on your timetable to rank top days.
                   </p>
                 </div>
               ) : (
@@ -813,10 +1004,10 @@ export const RecordsLeaderboardOverlay = memo(function RecordsLeaderboardOverlay
               <div className="ios-glass-control rounded-[22px] px-5 py-10 text-center">
                 <Trophy className="mx-auto h-7 w-7 text-[#0B234A]/35 dark:text-sky-200/40" />
                 <p className="mt-2 text-xs font-bold text-[#07142B] dark:text-white">
-                  No weekly {FILTER_OPTIONS.find((o) => o.id === filter)?.label} recorded yet
+                  No weekly {fMeta.title.toLowerCase()} recorded yet
                 </p>
                 <p className="mt-1 text-[11px] text-[#0B234A]/68 dark:text-sky-200/75">
-                  Logged sessions and past papers automatically group into Monday–Sunday weeks here.
+                  Logged sessions group into Mon–Sun weeks automatically.
                 </p>
               </div>
             ) : (

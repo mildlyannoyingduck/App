@@ -255,10 +255,10 @@ export function WealthDealershipSection({
                         onToggleWishlist(vehicle.id);
                       }}
                       aria-label={isWish ? 'Remove from wishlist' : 'Save to wishlist'}
-                      className="absolute right-2.5 top-8 rounded-full border border-white/65 bg-white/75 p-1.5 text-[#0B234A] shadow-sm transition-colors hover:bg-white dark:border-white/25 dark:bg-[#04102B]/75 dark:text-white dark:hover:bg-[#04102B]"
+                      className="absolute right-2.5 top-9 z-20 rounded-full border border-white/35 bg-[#04102B]/70 p-1.5 text-white shadow-sm transition-colors hover:bg-[#04102B]/90"
                     >
                       <Heart
-                        className={`h-3.5 w-3.5 ${isWish ? 'fill-rose-500 text-rose-500' : 'text-[#0B234A]/80 dark:text-sky-100'}`}
+                        className={`h-3.5 w-3.5 ${isWish ? 'fill-rose-500 text-rose-500' : 'text-sky-100'}`}
                       />
                     </button>
                   </div>
