@@ -192,7 +192,7 @@ export function buildCutSessionPlan(payload: CutSessionPayload): CutSessionResul
     intervalStartTime: undefined,
     intervalEndTime: undefined,
     travelBeforeMins: 0,
-    travelAfterMins: sourceSlot.travelAfterMins ?? 0,
+    travelAfterMins: part2Mode === 'queue' ? 0 : (sourceSlot.travelAfterMins ?? 0),
     checklist: part2Checklist,
     skippedDates: undefined,
     seriesDayIndex:
@@ -293,5 +293,6 @@ export function getSuggestedSecondHalfDates(originDateISO: string): Array<{
     { label: 'Same Day', dateISO: originDateISO },
     { label: 'Tomorrow', dateISO: addDaysISO(originDateISO, 1) },
     { label: '+2 Days', dateISO: addDaysISO(originDateISO, 2) },
+    { label: '+3 Days', dateISO: addDaysISO(originDateISO, 3) },
   ];
 }

@@ -17,12 +17,12 @@ import {
   TimetableSlot,
 } from '../types';
 import {
+  addDaysISO,
   formatShortDateISO,
-  getDayOfWeek,
-  parseISODateLocal,
 } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import {
+  getActiveSlotsForExactDate,
   minutesToHHMM,
   resolveFridayModeForWeek,
   suggestSlotsForTask,
@@ -99,9 +99,12 @@ export const CutSessionSheet = memo(function CutSessionSheet({
     const clampedCut = Math.max(sMin + 15, Math.min(eMin - 15, defaultCutMin));
     const remMins = Math.max(15, eMin - clampedCut);
 
-    // Suggest a sensible free gap later on the same day as default Part 2 start
-    const nextHourMin = Math.min(22 * 60, Math.ceil((clampedCut % 1440) / 60) * 60 + 60);
-    const sugStartMin = nextHourMin > clampedCut ? nextHourMin : clampedCut + 30;
+    // Suggest a sensible free slot for Part 2 — roll to tomorrow morning when cutting late at night
+    const crossesOrLate = clampedCut >= 22 * 60 + 30 || clampedCut >= 1440;
+    const defaultPart2Date = crossesOrLate ? addDaysISO(originDateISO, 1) : originDateISO;
+    const sugStartMin = crossesOrLate
+      ? 9 * 60
+      : Math.min(22 * 60 + 30, Math.ceil(clampedCut / 30) * 30 + 30);
     const sugStartHHMM = minutesToHHMM(sugStartMin);
     const sugEndHHMM = minutesToHHMM(sugStartMin + remMins);
 
@@ -109,7 +112,7 @@ export const CutSessionSheet = memo(function CutSessionSheet({
     setRecurringScope('this-only');
     setMarkPart1Done(Boolean(initialCutTimeHHMM));
     setPart2Mode('schedule');
-    setPart2DateISO(originDateISO);
+    setPart2DateISO(defaultPart2Date);
     setPart2StartTime(sugStartHHMM);
     setPart2EndTime(sugEndHHMM);
     setChecklistSplitMode('unchecked-to-part2');
@@ -173,25 +176,47 @@ export const CutSessionSheet = memo(function CutSessionSheet({
 
   const part2Conflicts = useMemo(() => {
     if (!slot || part2Mode !== 'schedule') return [];
-    const targetDow = getDayOfWeek(parseISODateLocal(part2DateISO));
     const p2Start = toMinutes(part2StartTime);
     const p2ExtEnd = toExtendedEndMinutes(part2StartTime, part2EndTime);
     if (p2ExtEnd <= p2Start) return [];
 
-    return allSlots
-      .filter((s) => {
-        if (s.id === slot.id || s.isUnscheduled) return false;
-        if (s.specificDateISO) return s.specificDateISO === part2DateISO;
-        if (s.skippedDates?.includes(part2DateISO)) return false;
-        return s.day === targetDow;
-      })
+    const resolver = fridayAnchor
+      ? { anchor: fridayAnchor, overrides: fridayOverrides }
+      : ('bio-week' as const);
+    const activeDaySlots = getActiveSlotsForExactDate(
+      allSlots.filter((s) => s.id !== slot.id),
+      part2DateISO,
+      resolver,
+    );
+    const hits = activeDaySlots
       .filter((s) => {
         const sStart = toMinutes(s.startTime);
         const sEnd = toExtendedEndMinutes(s.startTime, s.endTime);
         return p2Start < sEnd && p2ExtEnd > sStart;
       })
       .map((s) => s.title);
-  }, [slot, allSlots, part2Mode, part2DateISO, part2StartTime, part2EndTime]);
+
+    // Also warn if Part 2 overlaps Part 1 on the same origin date
+    if (part2DateISO === originDateISO) {
+      const p1Start = toMinutes(slot.startTime);
+      const p1End = cutMetrics.part1ExtCutMin;
+      if (p2Start < p1End && p2ExtEnd > p1Start) {
+        hits.unshift('Part 1');
+      }
+    }
+    return hits;
+  }, [
+    slot,
+    allSlots,
+    part2Mode,
+    part2DateISO,
+    part2StartTime,
+    part2EndTime,
+    fridayAnchor,
+    fridayOverrides,
+    originDateISO,
+    cutMetrics.part1ExtCutMin,
+  ]);
 
   if (!open || !slot) return null;
 
@@ -220,8 +245,14 @@ export const CutSessionSheet = memo(function CutSessionSheet({
   const handleApplyCutTime = (nextCutHHMM: string) => {
     setCutTime(nextCutHHMM);
     const nextCalc = computePart1RemainingMinutes(slot, nextCutHHMM);
-    // Keep Part 2 end synced to remaining duration if user hasn't manually diverged far
     const p2StartMin = toMinutes(part2StartTime);
+    // If Part 2 is scheduled on the same day and would now overlap Part 1, nudge it after the cut
+    if (part2DateISO === originDateISO && nextCalc.part1ExtCutMin < 1440 && p2StartMin < nextCalc.part1ExtCutMin) {
+      const nudgedStart = Math.min(1440 - 15, nextCalc.part1ExtCutMin);
+      setPart2StartTime(minutesToHHMM(nudgedStart));
+      setPart2EndTime(minutesToHHMM(nudgedStart + nextCalc.remainingMins));
+      return;
+    }
     setPart2EndTime(minutesToHHMM(p2StartMin + nextCalc.remainingMins));
   };
 
@@ -336,6 +367,39 @@ export const CutSessionSheet = memo(function CutSessionSheet({
               <span>Cut at {formatTime12h(cutTime)}</span>
             </button>
           </div>
+
+          {/* Interactive Cut-Time Slider */}
+          {(() => {
+            const sMin = toMinutes(slot.startTime);
+            const eMin = toExtendedEndMinutes(slot.startTime, slot.endTime);
+            const minCut = sMin + 15;
+            const maxCut = eMin - 15;
+            if (maxCut <= minCut) return null;
+            return (
+              <div className="mt-3 space-y-1">
+                <input
+                  type="range"
+                  min={minCut}
+                  max={maxCut}
+                  step={5}
+                  value={Math.max(minCut, Math.min(maxCut, cutMetrics.part1ExtCutMin))}
+                  aria-label="Adjust cut time"
+                  onChange={(e) => {
+                    haptics.tick();
+                    handleApplyCutTime(minutesToHHMM(Number(e.target.value)));
+                  }}
+                  className="h-2 w-full cursor-pointer accent-blue-600 dark:accent-cyan-400"
+                />
+                <div className="tabular-nums flex items-center justify-between text-[10px] font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
+                  <span>{formatTime12h(slot.startTime)}</span>
+                  <span className="text-blue-700 dark:text-cyan-300">
+                    Drag to cut · {formatDuration(cutMetrics.part1SpanMins)} / {formatDuration(cutMetrics.remainingMins)}
+                  </span>
+                  <span>{formatTime12h(slot.endTime)}</span>
+                </div>
+              </div>
+            );
+          })()}
 
           {quickCutPresets.length > 0 && (
             <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
@@ -597,6 +661,7 @@ export const CutSessionSheet = memo(function CutSessionSheet({
 
       <GlassTimePicker
         open={clockTarget !== null}
+        zIndexClass="z-[115]"
         label={
           clockTarget === 'cut'
             ? 'Cut Session At'

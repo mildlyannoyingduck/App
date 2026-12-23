@@ -1012,6 +1012,199 @@ export function suggestMultiSessionPlan(options: {
   return plan;
 }
 
+export type PlanningFrequencyId =
+  | 'auto'
+  | 'every-day'
+  | 'weekdays'
+  | 'weekends'
+  | 'every-other-day'
+  | 'every-3-days'
+  | 'every-4-days'
+  | 'every-5-days'
+  | '1x-week'
+  | '2x-week'
+  | '3x-week'
+  | '4x-week'
+  | '5x-week'
+  | '6x-week'
+  | 'mon-wed-fri'
+  | 'tue-thu-sat'
+  | 'mon-thu'
+  | 'tue-fri'
+  | 'wed-sat'
+  | 'every-mon'
+  | 'every-tue'
+  | 'every-wed'
+  | 'every-thu'
+  | 'every-fri'
+  | 'every-sat'
+  | 'every-sun'
+  | 'every-10-days'
+  | 'biweekly'
+  | 'every-3-weeks'
+  | 'monthly'
+  | 'bimonthly';
+
+const FREQUENCY_ALLOWED_DAYS: Partial<Record<PlanningFrequencyId, DayOfWeek[]>> = {
+  weekdays: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
+  weekends: ['Sat', 'Sun'],
+  'mon-wed-fri': ['Mon', 'Wed', 'Fri'],
+  'tue-thu-sat': ['Tue', 'Thu', 'Sat'],
+  'mon-thu': ['Mon', 'Thu'],
+  'tue-fri': ['Tue', 'Fri'],
+  'wed-sat': ['Wed', 'Sat'],
+  'every-mon': ['Mon'],
+  'every-tue': ['Tue'],
+  'every-wed': ['Wed'],
+  'every-thu': ['Thu'],
+  'every-fri': ['Fri'],
+  'every-sat': ['Sat'],
+  'every-sun': ['Sun'],
+};
+
+const FREQUENCY_STEP_DAYS: Partial<Record<PlanningFrequencyId, number>> = {
+  'every-day': 1,
+  'every-other-day': 2,
+  'every-3-days': 3,
+  'every-4-days': 4,
+  'every-5-days': 5,
+  'every-10-days': 10,
+  biweekly: 14,
+  'every-3-weeks': 21,
+  monthly: 30,
+  bimonthly: 60,
+};
+
+const FREQUENCY_PER_WEEK: Partial<Record<PlanningFrequencyId, number>> = {
+  '1x-week': 1,
+  '2x-week': 2,
+  '3x-week': 3,
+  '4x-week': 4,
+  '5x-week': 5,
+  '6x-week': 6,
+};
+
+export function estimateFrequencySpanDays(
+  frequency: PlanningFrequencyId,
+  sessionCount: number,
+): number {
+  const count = Math.max(1, sessionCount);
+  if (frequency === 'auto') {
+    return Math.min(365, Math.max(14, Math.ceil(count / 3) * 7));
+  }
+  const step = FREQUENCY_STEP_DAYS[frequency];
+  if (step) {
+    return Math.min(365, Math.max(7, count * step + Math.min(7, step)));
+  }
+  const perWeek = FREQUENCY_PER_WEEK[frequency];
+  if (perWeek) {
+    return Math.min(365, Math.max(7, Math.ceil(count / perWeek) * 7));
+  }
+  const allowedDays = FREQUENCY_ALLOWED_DAYS[frequency];
+  if (allowedDays && allowedDays.length > 0) {
+    return Math.min(365, Math.max(7, Math.ceil(count / allowedDays.length) * 7));
+  }
+  return Math.min(365, Math.max(14, Math.ceil(count / 3) * 7));
+}
+
+function generateTargetDatesForFrequency(options: {
+  frequency: PlanningFrequencyId;
+  count: number;
+  scanBaseISO: string;
+  excludedDays: DayOfWeek[];
+  maxAllowedSpanDays: number;
+}): string[] {
+  const { frequency, count, scanBaseISO, excludedDays, maxAllowedSpanDays } = options;
+  if (count <= 0) return [];
+
+  const isAllowed = (dateISO: string, allowedList?: DayOfWeek[]) => {
+    const dow = getDayOfWeek(parseISODateLocal(dateISO));
+    if (excludedDays.includes(dow)) return false;
+    if (allowedList && !allowedList.includes(dow)) return false;
+    return true;
+  };
+
+  const results: string[] = [];
+  const step = FREQUENCY_STEP_DAYS[frequency];
+  if (step) {
+    let cursorOffset = 0;
+    for (let i = 0; i < count; i++) {
+      let chosenISO = addDaysISO(scanBaseISO, cursorOffset);
+      // Slide forward up to 6 days if cursor lands on an excluded weekday
+      for (let bump = 0; bump < 7; bump++) {
+        const probe = addDaysISO(scanBaseISO, cursorOffset + bump);
+        if (isAllowed(probe)) {
+          chosenISO = probe;
+          cursorOffset += bump;
+          break;
+        }
+      }
+      results.push(chosenISO);
+      cursorOffset += step;
+    }
+    return results;
+  }
+
+  const allowedList = FREQUENCY_ALLOWED_DAYS[frequency];
+  if (allowedList && allowedList.length > 0) {
+    for (let offset = 0; offset < 365 && results.length < count; offset++) {
+      const dISO = addDaysISO(scanBaseISO, offset);
+      if (isAllowed(dISO, allowedList)) {
+        results.push(dISO);
+      }
+    }
+    // If all allowed weekdays were excluded by the user, fall back to unrestricted days
+    if (results.length === 0) {
+      for (let offset = 0; offset < count; offset++) {
+        results.push(addDaysISO(scanBaseISO, offset));
+      }
+    }
+    return results;
+  }
+
+  const perWeek = FREQUENCY_PER_WEEK[frequency];
+  if (perWeek) {
+    for (let wk = 0; wk < 52 && results.length < count; wk++) {
+      const weekDates: string[] = [];
+      for (let d = 0; d < 7; d++) {
+        const dISO = addDaysISO(scanBaseISO, wk * 7 + d);
+        if (isAllowed(dISO)) weekDates.push(dISO);
+      }
+      if (weekDates.length === 0) continue;
+      const take = Math.min(perWeek, weekDates.length, count - results.length);
+      for (let k = 0; k < take; k++) {
+        const idx =
+          take === 1
+            ? 0
+            : Math.round((k * (weekDates.length - 1)) / Math.max(1, take - 1));
+        const pick = weekDates[idx];
+        if (!results.includes(pick)) results.push(pick);
+      }
+    }
+    return results;
+  }
+
+  // Default ('auto'): return evenly distributed dates across maxAllowedSpanDays
+  const eligible: string[] = [];
+  for (let offset = 0; offset < maxAllowedSpanDays; offset++) {
+    const dISO = addDaysISO(scanBaseISO, offset);
+    if (isAllowed(dISO)) eligible.push(dISO);
+  }
+  if (eligible.length === 0) {
+    for (let offset = 0; offset < maxAllowedSpanDays; offset++) {
+      eligible.push(addDaysISO(scanBaseISO, offset));
+    }
+  }
+  for (let i = 0; i < count; i++) {
+    const idx = Math.min(
+      eligible.length - 1,
+      Math.floor((i * eligible.length) / count),
+    );
+    results.push(eligible[idx]);
+  }
+  return results;
+}
+
 export function suggestMultiDaySeriesSlots(options: {
   slots: TimetableSlot[];
   subject: SubjectId;
@@ -1027,6 +1220,7 @@ export function suggestMultiDaySeriesSlots(options: {
   scanHorizonDays?: number;
   maxSessionsPerWeek?: number;
   maxSessionsPerDay?: number;
+  frequencyMode?: PlanningFrequencyId;
   preferredStartMin?: number;
   preferredTimeWindows?: TimeExclusionWindow[];
   spreadAcrossWeeks?: boolean;
@@ -1052,6 +1246,7 @@ export function suggestMultiDaySeriesSlots(options: {
     scanHorizonDays = 14,
     maxSessionsPerWeek,
     maxSessionsPerDay,
+    frequencyMode = 'auto',
     preferredStartMin,
     preferredTimeWindows,
     spreadAcrossWeeks,
@@ -1073,6 +1268,7 @@ export function suggestMultiDaySeriesSlots(options: {
       : Array.from({ length: Math.max(1, options.dayCount) }, (_, i) => i + 1);
   // Always schedule sessions in ascending session order (S1, S2, S3, ...)
   const targetDayIndices = [...rawDayIndices].sort((a, b) => a - b);
+  const totalSessions = targetDayIndices.length;
 
   const resolver: FridayWeekResolver = fridayAnchor
     ? { anchor: fridayAnchor, overrides: fridayOverrides }
@@ -1082,7 +1278,14 @@ export function suggestMultiDaySeriesSlots(options: {
   const currentMin = now.getHours() * 60 + now.getMinutes() + 10;
   const daysUntilDeadline = deadlineISO ? diffDaysISO(todayISO, deadlineISO) : null;
 
-  const horizonDays = Math.max(7, Math.min(365, scanHorizonDays));
+  const isExplicitFreq = frequencyMode !== 'auto';
+  const freqSpan = isExplicitFreq
+    ? estimateFrequencySpanDays(frequencyMode, totalSessions)
+    : scanHorizonDays;
+  const horizonDays = Math.max(
+    1,
+    Math.min(365, isExplicitFreq ? Math.max(scanHorizonDays, freqSpan) : scanHorizonDays),
+  );
   const shouldSpread = spreadAcrossWeeks ?? horizonDays > 7;
   const scanBaseISO =
     scanWeekOffset > 0
@@ -1090,50 +1293,63 @@ export function suggestMultiDaySeriesSlots(options: {
       : todayISO;
   const baseOffsetFromToday = Math.max(0, diffDaysISO(todayISO, scanBaseISO));
 
-  // Target span used to pace sessions proportionally across weeks without cramping
+  // Effective span used to spread sessions proportionally (strictly respects deadline when present)
   const deadlineSpan =
     daysUntilDeadline !== null && daysUntilDeadline >= baseOffsetFromToday
       ? Math.max(1, daysUntilDeadline - baseOffsetFromToday + 1)
       : horizonDays;
-  const effectiveSpanDays = Math.min(horizonDays, deadlineSpan);
-  const resolvedWeekCap =
-    maxSessionsPerWeek ??
-    (shouldSpread && horizonDays > 7
-      ? Math.max(1, Math.ceil(targetDayIndices.length / Math.max(1, Math.ceil(effectiveSpanDays / 7))))
-      : undefined);
+  const effectiveSpanDays =
+    !isExplicitFreq && shouldSpread ? Math.min(horizonDays, deadlineSpan) : horizonDays;
 
-  const availableDates: string[] = [];
-  for (let relOffset = 0; relOffset < horizonDays; relOffset++) {
+  // Build ordered list of eligible non-excluded dates across the full effective span
+  const effectiveDates: string[] = [];
+  for (let relOffset = 0; relOffset < effectiveSpanDays; relOffset++) {
     const dISO = addDaysISO(scanBaseISO, relOffset);
     const dDow = getDayOfWeek(parseISODateLocal(dISO));
     if (!excludedDays.includes(dDow)) {
-      availableDates.push(dISO);
+      effectiveDates.push(dISO);
     }
   }
+  const allHorizonDates: string[] = [...effectiveDates];
+  for (let relOffset = effectiveSpanDays; relOffset < horizonDays; relOffset++) {
+    const dISO = addDaysISO(scanBaseISO, relOffset);
+    const dDow = getDayOfWeek(parseISODateLocal(dISO));
+    if (!excludedDays.includes(dDow)) {
+      allHorizonDates.push(dISO);
+    }
+  }
+  const datePool = effectiveDates.length > 0 ? effectiveDates : allHorizonDates;
+  const poolIndexByDate: Record<string, number> = {};
+  datePool.forEach((d, idx) => {
+    poolIndexByDate[d] = idx;
+  });
+
+  // For explicit frequency modes, compute exact target date for every session
+  const explicitTargetDates = isExplicitFreq
+    ? generateTargetDatesForFrequency({
+        frequency: frequencyMode,
+        count: totalSessions,
+        scanBaseISO,
+        excludedDays,
+        maxAllowedSpanDays: horizonDays,
+      })
+    : [];
+
+  // Derive per-day cap: honor user slider if provided; otherwise mathematically even across datePool
   const maxAllowedPerDay =
     maxSessionsPerDay !== undefined
       ? Math.max(1, Math.min(8, Math.round(maxSessionsPerDay)))
-      : Math.max(
-          1,
-          Math.ceil(targetDayIndices.length / Math.max(1, availableDates.length)),
-        );
+      : Math.max(1, Math.ceil(totalSessions / Math.max(1, datePool.length)));
 
   const extraBusyByDate: Record<string, BusyInterval[]> = {};
-  const usedDates = new Set<string>();
   const countByDate: Record<string, number> = {};
   const countByWeekKey: Record<string, number> = {};
   const picked: SlotSuggestion[] = [];
 
-  for (let i = 0; i < targetDayIndices.length; i++) {
+  for (let i = 0; i < totalSessions; i++) {
     const seriesDayIdx = targetDayIndices[i];
     const effectiveDurMins = Math.max(15, sessionDurationsByDay?.[seriesDayIdx] ?? durationMins);
     const customLabel = sessionNamesByDay?.[seriesDayIdx];
-    const remainingSessions = targetDayIndices.length - 1 - i;
-    const idealRelOffset =
-      shouldSpread && targetDayIndices.length > 1
-        ? (i / Math.max(1, targetDayIndices.length - 1)) *
-          Math.max(0, effectiveSpanDays - 1)
-        : 0;
 
     const prevPicked = picked[picked.length - 1];
     const prevPickedDate = prevPicked?.dateISO;
@@ -1141,49 +1357,54 @@ export function suggestMultiDaySeriesSlots(options: {
       ? toExtendedEndMinutes(prevPicked.startTime, prevPicked.endTime)
       : -1;
 
-    // Precompute how many unused days & remaining balanced capacity lie strictly after each date
-    const unusedAfterByDate: Record<string, number> = {};
-    const futureCapAfterByDate: Record<string, number> = {};
-    let runningUnusedAfter = 0;
-    let runningCapAfter = 0;
-    for (let idx = availableDates.length - 1; idx >= 0; idx--) {
-      const dISO = availableDates[idx];
-      unusedAfterByDate[dISO] = runningUnusedAfter;
-      futureCapAfterByDate[dISO] = runningCapAfter;
-      const dLoad = countByDate[dISO] ?? 0;
-      if (dLoad === 0) runningUnusedAfter += 1;
-      runningCapAfter += Math.max(0, maxAllowedPerDay - dLoad);
-    }
+    // Proportional bucket inside datePool so sessions ALWAYS spread evenly from Day 0 to end
+    const M = Math.max(1, datePool.length);
+    const bucketStartIdx = isExplicitFreq
+      ? Math.max(0, poolIndexByDate[explicitTargetDates[i]] ?? Math.floor((i * M) / totalSessions))
+      : Math.floor((i * M) / totalSessions);
+    const bucketEndIdx = isExplicitFreq
+      ? bucketStartIdx
+      : M >= totalSessions
+        ? Math.max(bucketStartIdx, Math.floor(((i + 1) * M) / totalSessions) - 1)
+        : bucketStartIdx;
+    const targetDateISO = isExplicitFreq
+      ? (explicitTargetDates[i] ?? datePool[Math.min(M - 1, bucketStartIdx)])
+      : datePool[Math.min(M - 1, Math.round((bucketStartIdx + bucketEndIdx) / 2))];
+    const targetRelDay = Math.max(0, diffDaysISO(scanBaseISO, targetDateISO));
 
     type ScoredEntry = SlotSuggestion & { _score: number };
-    const strictDistinctOrdered: ScoredEntry[] = [];
-    const distinctOrdered: ScoredEntry[] = [];
-    const distinctOrderedRelaxed: ScoredEntry[] = [];
-    const orderedBalancedCap: ScoredEntry[] = [];
+    // Strict preference tiers so sessions stay inside their proportional window / exact cadence day
+    const inBucketFresh: ScoredEntry[] = [];
+    const inBucketBalanced: ScoredEntry[] = [];
+    const nearBucketFresh: ScoredEntry[] = [];
+    const nearBucketBalanced: ScoredEntry[] = [];
+    const orderedFresh: ScoredEntry[] = [];
+    const orderedBalanced: ScoredEntry[] = [];
     const orderedCands: ScoredEntry[] = [];
     const allCands: ScoredEntry[] = [];
 
-    for (let relOffset = 0; relOffset < horizonDays; relOffset++) {
-      const dateISO = addDaysISO(scanBaseISO, relOffset);
+    const scanList = isExplicitFreq
+      ? Array.from(new Set([...allHorizonDates, ...explicitTargetDates])).sort()
+      : allHorizonDates;
+
+    for (const dateISO of scanList) {
       const offsetFromToday = Math.max(0, diffDaysISO(todayISO, dateISO));
+      const relOffset = Math.max(0, diffDaysISO(scanBaseISO, dateISO));
       const day = getDayOfWeek(parseISODateLocal(dateISO));
       if (excludedDays.includes(day)) continue;
 
       const dateLoad = countByDate[dateISO] ?? 0;
-      const unusedAfter = unusedAfterByDate[dateISO] ?? 0;
-      const futureCapAfter = futureCapAfterByDate[dateISO] ?? 0;
-      const remCapIncludingThisDate =
-        Math.max(0, maxAllowedPerDay - (dateLoad + 1)) + futureCapAfter;
-
       const weekKey = getMondayISOForDate(dateISO);
       const weekLoad = countByWeekKey[weekKey] ?? 0;
-      const capPenalty =
-        resolvedWeekCap !== undefined && weekLoad >= resolvedWeekCap ? -1800 : 0;
+      const pIdx = poolIndexByDate[dateISO];
 
-      // Strongly avoid jumping too close to the end of the horizon while sessions remain
-      const daysLeftInHorizon = horizonDays - 1 - relOffset;
-      const horizonCrunchPenalty =
-        remainingSessions > 0 && daysLeftInHorizon < remainingSessions ? -1400 : 0;
+      const isInsideBucket = isExplicitFreq
+        ? dateISO === targetDateISO
+        : pIdx !== undefined && pIdx >= bucketStartIdx && pIdx <= bucketEndIdx;
+      const distDaysFromTarget = Math.abs(relOffset - targetRelDay);
+      const isNearBucket = isExplicitFreq
+        ? distDaysFromTarget <= 2
+        : pIdx !== undefined && pIdx >= bucketStartIdx - 1 && pIdx <= bucketEndIdx + 1;
 
       const activeDaySchedule = getActiveSlotsForExactDate(slots, dateISO, resolver);
       const prevDateISO = addDaysISO(dateISO, -1);
@@ -1216,36 +1437,35 @@ export function suggestMultiDaySeriesSlots(options: {
       const violatesSibMax = Boolean(sibMaxDate && dateISO > sibMaxDate);
       const sibPenalty = (violatesSibMin ? -2500 : 0) + (violatesSibMax ? -2200 : 0);
 
+      // Neutralize date-recency bias completely and apply an UNCAPPED linear drift penalty
+      // so busy early weeks never push sessions into a late deadline pile-up!
+      const weekCapPenalty =
+        maxSessionsPerWeek !== undefined && weekLoad >= maxSessionsPerWeek ? -1800 : 0;
+      const exactMatchBonus = isInsideBucket ? 400 : 0;
+      const uncappedDriftPenalty = -distDaysFromTarget * (isExplicitFreq ? 120 : 85);
+      const dayLoadBalancePenalty = -dateLoad * 1200;
+
       const dateTag = dateISO === todayISO ? 'Today' : `${day} ${formatShortDateISO(dateISO)}`;
       for (const cand of dayCands) {
-        const sameDayPenalty = -(dateLoad * 1800);
         const isStrictlyAfterDate = !prevPickedDate || dateISO > prevPickedDate;
         const isSameDayAfterPrev =
           Boolean(prevPickedDate) &&
           dateISO === prevPickedDate &&
           cand.startMin >= prevPickedEndMin;
         const isMonotonic = (isStrictlyAfterDate || isSameDayAfterPrev) && !violatesSibMin;
+        const underDayCap = dateLoad < maxAllowedPerDay;
 
-        let multiWeekScoreAdj = 0;
-        if (shouldSpread && horizonDays > 7) {
-          const recencyNeutralizer =
-            offsetFromToday *
-            (importance === 'urgent' ? 24 : importance === 'high' ? 12 : 4.2);
-          const weeklyBalancePenalty = -(weekLoad * 135);
-          const pacingAlignBonus = Math.max(
-            -80,
-            55 - Math.abs(relOffset - idealRelOffset) * 6.5,
-          );
-          const hasAdjacentSession =
-            usedDates.has(prevDateISO) || usedDates.has(nextDateISO);
-          const adjacentBreatherAdj =
-            hasAdjacentSession && effectiveSpanDays >= targetDayIndices.length * 1.4 ? -28 : 0;
-          multiWeekScoreAdj =
-            recencyNeutralizer +
-            weeklyBalancePenalty +
-            pacingAlignBonus +
-            adjacentBreatherAdj;
-        }
+        // Strip out findDayCandidates' recency term when pacing evenly so Day 0 and Day 29 play fair
+        const score =
+          cand.score +
+          offsetFromToday *
+            (importance === 'urgent' ? 28 : importance === 'high' ? 14 : importance === 'medium' ? 5 : 1.5) +
+          exactMatchBonus +
+          uncappedDriftPenalty +
+          dayLoadBalancePenalty +
+          weekCapPenalty +
+          sibPenalty +
+          (isStrictlyAfterDate ? 40 : isSameDayAfterPrev ? 5 : -2000);
 
         const entry: ScoredEntry = {
           id: `series-d${seriesDayIdx}-${dateISO}-${cand.startMin}-${Date.now()}`,
@@ -1259,30 +1479,21 @@ export function suggestMultiDaySeriesSlots(options: {
           deadlineFit: cand.deadlineFit,
           seriesDayIndex: seriesDayIdx,
           sessionTitle: customLabel,
-          _score:
-            cand.score +
-            sameDayPenalty +
-            (isStrictlyAfterDate ? 60 : isSameDayAfterPrev ? 10 : -2000) +
-            sibPenalty +
-            capPenalty +
-            horizonCrunchPenalty +
-            multiWeekScoreAdj,
+          _score: score,
         };
 
         allCands.push(entry);
         if (isMonotonic) {
           orderedCands.push(entry);
-          if (dateLoad === 0) {
-            distinctOrderedRelaxed.push(entry);
-            if (unusedAfter >= remainingSessions) {
-              distinctOrdered.push(entry);
-              if (!violatesSibMax) {
-                strictDistinctOrdered.push(entry);
-              }
-            }
+          if (underDayCap) {
+            orderedBalanced.push(entry);
+            if (isNearBucket) nearBucketBalanced.push(entry);
+            if (isInsideBucket) inBucketBalanced.push(entry);
           }
-          if (dateLoad < maxAllowedPerDay && remCapIncludingThisDate >= remainingSessions) {
-            orderedBalancedCap.push(entry);
+          if (dateLoad === 0) {
+            orderedFresh.push(entry);
+            if (isNearBucket) nearBucketFresh.push(entry);
+            if (isInsideBucket) inBucketFresh.push(entry);
           }
         }
       }
@@ -1296,21 +1507,24 @@ export function suggestMultiDaySeriesSlots(options: {
       });
     }
 
-    const preferBalancedMultiDay = maxSessionsPerDay !== undefined && maxSessionsPerDay >= 2;
+    // Prefer fresh (1/day) slot inside the session's proportional bucket first,
+    // then balanced multi-slot inside the bucket, then ±1d neighbor, then closest monotonic day.
     const pool =
-      preferBalancedMultiDay && orderedBalancedCap.length > 0 && strictDistinctOrdered.length === 0
-        ? orderedBalancedCap
-        : strictDistinctOrdered.length > 0
-          ? strictDistinctOrdered
-          : distinctOrdered.length > 0
-            ? distinctOrdered
-            : orderedBalancedCap.length > 0
-              ? orderedBalancedCap
-              : distinctOrderedRelaxed.length > 0
-                ? distinctOrderedRelaxed
-                : orderedCands.length > 0
-                  ? orderedCands
-                  : allCands;
+      inBucketFresh.length > 0
+        ? inBucketFresh
+        : inBucketBalanced.length > 0
+          ? inBucketBalanced
+          : nearBucketFresh.length > 0
+            ? nearBucketFresh
+            : nearBucketBalanced.length > 0
+              ? nearBucketBalanced
+              : orderedFresh.length > 0
+                ? orderedFresh
+                : orderedBalanced.length > 0
+                  ? orderedBalanced
+                  : orderedCands.length > 0
+                    ? orderedCands
+                    : allCands;
     pool.sort((a, b) => b._score - a._score);
     const best = pool[0];
     if (!best) break;
@@ -1318,7 +1532,6 @@ export function suggestMultiDaySeriesSlots(options: {
     const { _score: _, ...clean } = best;
     picked.push(clean);
     if (clean.dateISO) {
-      usedDates.add(clean.dateISO);
       countByDate[clean.dateISO] = (countByDate[clean.dateISO] ?? 0) + 1;
       const pickedWeek = getMondayISOForDate(clean.dateISO);
       countByWeekKey[pickedWeek] = (countByWeekKey[pickedWeek] ?? 0) + 1;

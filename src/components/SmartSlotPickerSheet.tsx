@@ -44,9 +44,11 @@ import {
   computeSelfStudyEarningsForSession,
 } from '../utils/wealthEngine';
 import {
+  estimateFrequencySpanDays,
   evaluateSchedulePreflight,
   getWeekConflictHeatmap,
   minutesToHHMM,
+  PlanningFrequencyId,
   resolveFridayModeForWeek,
   suggestMultiDaySeriesSlots,
   suggestMultiSessionPlan,
@@ -61,6 +63,7 @@ import {
 } from '../utils/timeUtils';
 import { CrystalCheckIcon, CrystalOwlIcon, CrystalWarningIcon } from './CrystalIcons';
 import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
+import { FrequencyPicker } from './FrequencyPicker';
 import { GlassTimePicker } from './GlassTimePicker';
 import { PreflightBanner } from './SeriesSessionPrimitives';
 import { TimeExclusionPicker } from './TimeExclusionPicker';
@@ -114,7 +117,6 @@ const HEATMAP_TONE_CLASSES: Record<'green' | 'amber' | 'red', string> = {
 };
 
 type HorizonMode = 'this-week' | 'next-week' | 'span-2w' | 'span-3w' | 'span-4w' | 'auto-span';
-type MaxPerWeekMode = 'auto' | 1 | 2 | 3 | 4 | 5;
 
 const HORIZON_OPTIONS: Array<{ id: HorizonMode; label: string }> = [
   { id: 'this-week', label: 'This Wk' },
@@ -141,7 +143,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
   const [timePref, setTimePref] = useState<TimePreference>('any');
   const [preferredTimeWindows, setPreferredTimeWindows] = useState<TimeExclusionWindow[]>([]);
   const [horizonMode, setHorizonMode] = useState<HorizonMode>('this-week');
-  const [maxPerWeekMode, setMaxPerWeekMode] = useState<MaxPerWeekMode>('auto');
+  const [frequencyMode, setFrequencyMode] = useState<PlanningFrequencyId>('auto');
   const [maxPerDayLimit, setMaxPerDayLimit] = useState<number>(0); // 0 = auto, 1-4 = slider cap
   const [pickedIdx, setPickedIdx] = useState<number>(0);
   const [scanSpin, setScanSpin] = useState<number>(0);
@@ -178,7 +180,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     setTimePref('any');
     setPreferredTimeWindows([]);
     setHorizonMode(initCount >= 4 ? 'auto-span' : initCount >= 2 ? 'span-2w' : 'this-week');
-    setMaxPerWeekMode('auto');
+    setFrequencyMode('auto');
     setMaxPerDayLimit(0);
     setPickedIdx(0);
     setScanSpin(0);
@@ -215,21 +217,21 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     if (horizonMode === 'span-2w') return 14;
     if (horizonMode === 'span-3w') return 21;
     if (horizonMode === 'span-4w') return 28;
-    // Auto Span: pace comfortably (~3 sessions/week default, min 14d, up to 365d)
-    let span = Math.min(365, Math.max(14, Math.ceil(sessionCount / 3) * 7));
-    if (excludedDays.length > 0 && excludedDays.length < 7) {
+    // Auto Span: adapt cleanly to chosen frequency & session count
+    let span = estimateFrequencySpanDays(frequencyMode, sessionCount);
+    if (frequencyMode === 'auto' && excludedDays.length > 0 && excludedDays.length < 7) {
       const usablePerWeek = 7 - excludedDays.length;
       const minNeededSpan = Math.ceil((sessionCount / usablePerWeek) * 7) + 7;
       span = Math.min(365, Math.max(span, minNeededSpan));
     }
-    if (target?.deadlineISO) {
+    if (frequencyMode === 'auto' && target?.deadlineISO) {
       const dlDays = diffDaysISO(todayISO, target.deadlineISO) + 1;
-      if (dlDays >= 1 && dlDays < span) {
-        span = Math.max(1, dlDays);
+      if (dlDays >= 1) {
+        span = Math.min(365, Math.max(1, dlDays));
       }
     }
     return span;
-  }, [horizonMode, sessionCount, excludedDays.length, target?.deadlineISO, todayISO]);
+  }, [horizonMode, frequencyMode, sessionCount, excludedDays.length, target?.deadlineISO, todayISO]);
 
   const weekHeatmap = useMemo(() => {
     if (!open) return [];
@@ -365,8 +367,8 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
             fridayOverrides,
             scanWeekOffset: resolvedScanWeekOffset,
             scanHorizonDays: resolvedHorizonDays,
-            maxSessionsPerWeek: maxPerWeekMode === 'auto' ? undefined : maxPerWeekMode,
             maxSessionsPerDay: maxPerDayLimit > 0 ? maxPerDayLimit : undefined,
+            frequencyMode,
             spreadAcrossWeeks: resolvedHorizonDays > 7,
             deadlineISO: target.deadlineISO,
             importance: target.importance,
@@ -442,7 +444,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     effectiveBatchDayIndices,
     resolvedScanWeekOffset,
     resolvedHorizonDays,
-    maxPerWeekMode,
+    frequencyMode,
     maxPerDayLimit,
     todayISO,
     fridayAnchor,
@@ -995,30 +997,32 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                      Max / week pacing
-                    </span>
-                    <div className="flex items-center gap-1">
-                      {(['auto', 1, 2, 3, 4, 5] as MaxPerWeekMode[]).map((cap) => (
-                        <button
-                          key={String(cap)}
-                          type="button"
-                          onClick={() => {
-                            haptics.tick();
-                            setMaxPerWeekMode(cap);
-                          }}
-                          className={`tabular-nums min-h-[26px] rounded-full px-2 text-[10.5px] font-semibold transition-colors ${
-                            maxPerWeekMode === cap
-                              ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                              : 'ios-glass-control text-[#0B234A]/75 dark:text-sky-200/75'
-                          }`}
-                        >
-                          {cap === 'auto' ? 'Auto' : `${cap}/wk`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <FrequencyPicker
+                    value={frequencyMode}
+                    sessionCount={sessionCount}
+                    spanDaysLabel={
+                      batchSuggestions.length > 1 &&
+                      batchSuggestions[0]?.dateISO &&
+                      batchSuggestions[batchSuggestions.length - 1]?.dateISO
+                        ? `${Math.max(
+                            1,
+                            diffDaysISO(
+                              batchSuggestions[0].dateISO,
+                              batchSuggestions[batchSuggestions.length - 1].dateISO!,
+                            ) + 1,
+                          )}d span`
+                        : undefined
+                    }
+                    onChange={(nextFreq) => {
+                      setFrequencyMode(nextFreq);
+                      if (nextFreq !== 'auto') {
+                        setHorizonMode('auto-span');
+                      }
+                      setLockedByDayIdx({});
+                      setShuffleOffsetByDayIdx({});
+                      setPickedIdx(0);
+                    }}
+                  />
                 </div>
               )}
             </div>
@@ -1056,6 +1060,19 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
                   {batchWeekGroups.length === 1 ? 'wk' : 'wks'}
                 </span>
               </div>
+
+              {batchWeekGroups.length > 1 && (
+                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  {batchWeekGroups.map((grp, wIdx) => (
+                    <span
+                      key={grp.weekMondayISO}
+                      className="tabular-nums shrink-0 rounded-full border border-blue-500/25 bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-bold text-blue-700 dark:border-cyan-300/25 dark:bg-cyan-400/10 dark:text-cyan-200"
+                    >
+                      Wk {wIdx + 1}: {grp.items.length}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               {batchSuggestions.length === 0 ? (
                 <div className="ios-glass-control rounded-[20px] p-4 text-center text-xs text-[#0B234A]/75 dark:text-sky-200/80">
@@ -1545,6 +1562,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
           {clockTarget && (
             <GlassTimePicker
               open={true}
+              zIndexClass="z-[115]"
               label={clockTarget === 'start' ? 'Pick Start Time' : 'Pick End Time'}
               value={clockTarget === 'start' ? manualStart : manualEnd}
               onChange={(val) => {
