@@ -2,8 +2,10 @@ import {
   CalendarDays,
   Check,
   Clock,
+  Coffee,
   Lock,
   Plus,
+  ShieldAlert,
   ShieldCheck,
   Unlock,
 } from 'lucide-react';
@@ -22,7 +24,8 @@ import {
   formatDuration,
   formatFullDate,
   formatTime12h,
-  getDurationMinutes,
+  getEffectiveDurationMinutes,
+  getSimpleIntervalWindow,
   getSlotsForDate,
   getTodayISO,
   isSlotDoneOnDate,
@@ -36,11 +39,13 @@ interface SimpleHomeProps {
   slots: SimpleSlot[];
   logs: Record<string, SimpleDayLog>;
   lockInfo: SimpleLockInfo;
+  missingPermissionsCount: number;
   onToggleDone: (slotId: string, dateISO: string) => void;
   onToggleSlotLock: (slotId: string) => void;
   onAddSlot: () => void;
   onEditSlot: (slot: SimpleSlot, dateISO: string) => void;
   onOpenPhoneLock: () => void;
+  onOpenPermissions: () => void;
   onGoToTimetable: () => void;
 }
 
@@ -51,11 +56,13 @@ export const SimpleHome = memo(function SimpleHome({
   slots,
   logs,
   lockInfo,
+  missingPermissionsCount,
   onToggleDone,
   onToggleSlotLock,
   onAddSlot,
   onEditSlot,
   onOpenPhoneLock,
+  onOpenPermissions,
   onGoToTimetable,
 }: SimpleHomeProps) {
   const [range, setRange] = useState<HoursRange>('today');
@@ -148,7 +155,9 @@ export const SimpleHome = memo(function SimpleHome({
         className={`rounded-[26px] p-4 sm:p-5 ${
           lockInfo.active
             ? 'ios-glass-hero border-emerald-400/55 dark:border-emerald-400/40'
-            : 'ios-glass-card'
+            : lockInfo.onBreak
+              ? 'ios-glass-card border-amber-400/50 dark:border-amber-300/35'
+              : 'ios-glass-card'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -157,11 +166,15 @@ export const SimpleHome = memo(function SimpleHome({
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
                 lockInfo.active
                   ? 'bg-emerald-500 text-white shadow-[0_8px_20px_rgba(16,185,129,0.35)]'
-                  : 'bg-sky-500/15 text-sky-700 dark:bg-cyan-400/18 dark:text-cyan-200'
+                  : lockInfo.onBreak
+                    ? 'bg-amber-500/20 text-amber-700 dark:bg-amber-400/20 dark:text-amber-200'
+                    : 'bg-sky-500/15 text-sky-700 dark:bg-cyan-400/18 dark:text-cyan-200'
               }`}
             >
               {lockInfo.active ? (
                 <ShieldCheck className="h-6 w-6" />
+              ) : lockInfo.onBreak ? (
+                <Coffee className="h-5 w-5" />
               ) : (
                 <Lock className="h-5 w-5" />
               )}
@@ -173,14 +186,18 @@ export const SimpleHome = memo(function SimpleHome({
               <h2 className="truncate text-base font-bold text-[#07142B] dark:text-white">
                 {lockInfo.active
                   ? `Locked until ${lockInfo.untilTimeLabel}`
-                  : 'Unlocked right now'}
+                  : lockInfo.onBreak
+                    ? `On break until ${lockInfo.onBreak.untilTimeLabel}`
+                    : 'Unlocked right now'}
               </h2>
               <p className="truncate text-xs text-[#0B234A]/72 dark:text-sky-200/75">
                 {lockInfo.active
                   ? lockInfo.title
-                  : nextAutoLockSlot
-                    ? `Next auto-lock at ${formatTime12h(nextAutoLockSlot.startTime)} · ${nextAutoLockSlot.title}`
-                    : 'Locks automatically during slots with Lock On'}
+                  : lockInfo.onBreak
+                    ? `Break inside ${lockInfo.onBreak.title} · phone unlocked`
+                    : nextAutoLockSlot
+                      ? `Next auto-lock at ${formatTime12h(nextAutoLockSlot.startTime)} · ${nextAutoLockSlot.title}`
+                      : 'Locks automatically during slots with Lock On'}
               </p>
             </div>
           </div>
@@ -200,6 +217,27 @@ export const SimpleHome = memo(function SimpleHome({
             {lockInfo.active ? 'Manage Lock' : 'Lock Phone'}
           </button>
         </div>
+
+        {missingPermissionsCount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('tick');
+              onOpenPermissions();
+            }}
+            className="mt-3 flex min-h-[40px] w-full items-center justify-between gap-2 rounded-[18px] border border-amber-400/70 bg-amber-500/18 px-3 py-2 text-left text-xs font-semibold text-amber-900 transition-transform active:scale-[0.98] dark:text-amber-100"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+              <span>
+                {missingPermissionsCount} Lock / Alarm {missingPermissionsCount === 1 ? 'Permission' : 'Permissions'} Needed
+              </span>
+            </span>
+            <span className="shrink-0 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+              Grant →
+            </span>
+          </button>
+        )}
       </section>
 
       {/* Hours Overview Hero Card */}
@@ -468,14 +506,18 @@ export const SimpleHome = memo(function SimpleHome({
               const startMin = toMinutes(slot.startTime);
               const endMin = toExtendedEndMinutes(slot.startTime, slot.endTime);
               const isNow = currentMin >= startMin && currentMin < endMin;
-              const durMins = getDurationMinutes(slot.startTime, slot.endTime);
+              const iv = getSimpleIntervalWindow(slot);
+              const inBreakNow = Boolean(isNow && iv && currentMin >= iv.startMin && currentMin < iv.endMin);
+              const durMins = getEffectiveDurationMinutes(slot);
 
               return (
                 <div
                   key={slot.id}
                   className={`ios-glass-tile flex flex-col gap-2.5 rounded-[22px] p-3.5 transition-all ${
                     isNow
-                      ? 'ring-2 ring-emerald-400/75 dark:ring-cyan-300/65'
+                      ? inBreakNow
+                        ? 'ring-2 ring-amber-400/75 dark:ring-amber-300/65'
+                        : 'ring-2 ring-emerald-400/75 dark:ring-cyan-300/65'
                       : done
                         ? 'opacity-78'
                         : ''
@@ -501,8 +543,12 @@ export const SimpleHome = memo(function SimpleHome({
                             {slot.title}
                           </h3>
                           {isNow && (
-                            <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-bold text-white">
-                              Now
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${
+                                inBreakNow ? 'bg-amber-500' : 'bg-emerald-500'
+                              }`}
+                            >
+                              {inBreakNow ? 'Break' : 'Now'}
                             </span>
                           )}
                         </div>
@@ -517,6 +563,14 @@ export const SimpleHome = memo(function SimpleHome({
                           {' · '}
                           {slot.category === 'class' ? 'Class' : 'Self-Study'}
                         </p>
+                        {iv && (
+                          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            <Coffee className="h-3 w-3 shrink-0" />
+                            <span className="tabular-nums">
+                              Break {formatTime12h(iv.startTime)} – {formatTime12h(iv.endTime)} ({formatDuration(iv.durationMins)})
+                            </span>
+                          </p>
+                        )}
                       </div>
                     </button>
 

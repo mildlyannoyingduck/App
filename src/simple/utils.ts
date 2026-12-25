@@ -1,3 +1,12 @@
+import { syncNativeBlockerAndAlarms } from '../native/thisWeekBridge';
+import type { TimetableSlot } from '../types';
+import {
+  computeDefaultIntervalWindow,
+  getEffectiveDurationMinutes,
+  getSessionIntervalMinutes,
+  getSessionIntervalWindow,
+} from '../utils/timeUtils';
+import type { SessionIntervalWindow } from '../utils/timeUtils';
 import {
   SIMPLE_DAYS,
   SIMPLE_SUBJECT_META,
@@ -8,6 +17,14 @@ import {
   SimpleSlot,
   SimpleSubjectId,
 } from './types';
+
+export type { SessionIntervalWindow as SimpleIntervalWindow };
+export {
+  computeDefaultIntervalWindow,
+  getEffectiveDurationMinutes,
+  getSessionIntervalMinutes as getSimpleIntervalMinutes,
+  getSessionIntervalWindow as getSimpleIntervalWindow,
+};
 
 export function toISODate(date: Date): string {
   const y = date.getFullYear();
@@ -162,17 +179,40 @@ export function computeSimpleLockInfo(
   const currentMin = now.getHours() * 60 + now.getMinutes();
 
   let matchedTail = false;
+  let activeBreak: { title: string; untilTimeLabel: string } | undefined;
+
   const activeSlot = slots.find((slot) => {
     if (!slot.autoBlock) return false;
     const startMin = toMinutes(slot.startTime);
     const endMin = toExtendedEndMinutes(slot.startTime, slot.endTime);
 
     if (isSlotOnDate(slot, todayISO) && currentMin >= startMin && currentMin < endMin) {
+      const iv = getSessionIntervalWindow(slot);
+      if (iv && currentMin >= iv.startMin && currentMin < iv.endMin) {
+        if (!activeBreak) {
+          activeBreak = {
+            title: slot.title,
+            untilTimeLabel: formatTime12h(iv.endTime),
+          };
+        }
+        return false;
+      }
       matchedTail = false;
       return true;
     }
 
     if (endMin > 1440 && isSlotOnDate(slot, yesterdayISO) && currentMin < endMin - 1440) {
+      const iv = getSessionIntervalWindow(slot);
+      const virtualMin = currentMin + 1440;
+      if (iv && virtualMin >= iv.startMin && virtualMin < iv.endMin) {
+        if (!activeBreak) {
+          activeBreak = {
+            title: slot.title,
+            untilTimeLabel: formatTime12h(iv.endTime),
+          };
+        }
+        return false;
+      }
       matchedTail = true;
       return true;
     }
@@ -183,17 +223,21 @@ export function computeSimpleLockInfo(
   let slotEndMs = 0;
   let slotUntilLabel = '';
   if (activeSlot) {
+    const iv = getSessionIntervalWindow(activeSlot);
+    const virtualNowMin = matchedTail ? currentMin + 1440 : currentMin;
+    const nextLockBoundary =
+      iv && virtualNowMin < iv.startMin ? iv.startTime : activeSlot.endTime;
+    slotUntilLabel = formatTime12h(nextLockBoundary);
     const startMin = toMinutes(activeSlot.startTime);
-    let boundaryMin = toExtendedEndMinutes(activeSlot.startTime, activeSlot.endTime);
+    let boundaryMin = toExtendedEndMinutes(activeSlot.startTime, nextLockBoundary);
     if (matchedTail) {
       boundaryMin = Math.max(currentMin, boundaryMin - 1440);
-    } else if (activeSlot.endTime === '00:00' && startMin > 0) {
+    } else if (nextLockBoundary === '00:00' && startMin > 0) {
       boundaryMin = 1440;
     }
     const endDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
     endDate.setMinutes(boundaryMin);
     slotEndMs = endDate.getTime();
-    slotUntilLabel = formatTime12h(activeSlot.endTime);
   }
 
   const manualActive = manualLockUntilMs > nowMs;
@@ -225,6 +269,7 @@ export function computeSimpleLockInfo(
     title: '',
     untilTimeLabel: '',
     untilTimestampMs: 0,
+    onBreak: activeBreak,
   };
 }
 
@@ -258,7 +303,7 @@ export function computeHoursForDate(
 ): HoursBreakdown & { plannedMins: number; plannedCount: number } {
   const bySlotId = new Map(slots.map((s) => [s.id, s]));
   const dateSlots = getSlotsForDate(slots, dateISO);
-  const plannedMins = dateSlots.reduce((sum, s) => sum + getDurationMinutes(s.startTime, s.endTime), 0);
+  const plannedMins = dateSlots.reduce((sum, s) => sum + getEffectiveDurationMinutes(s), 0);
 
   const out = createEmptyBreakdown();
   const doneIds = logs[dateISO]?.completedSlotIds ?? [];
@@ -268,7 +313,7 @@ export function computeHoursForDate(
     seen.add(id);
     const slot = bySlotId.get(id);
     if (!slot) continue;
-    const dur = getDurationMinutes(slot.startTime, slot.endTime);
+    const dur = getEffectiveDurationMinutes(slot);
     out.totalMins += dur;
     if (slot.category === 'class') out.classMins += dur;
     else out.selfMins += dur;
@@ -293,7 +338,7 @@ export function computeAllTimeHours(
       seen.add(id);
       const slot = bySlotId.get(id);
       if (!slot) continue;
-      const dur = getDurationMinutes(slot.startTime, slot.endTime);
+      const dur = getEffectiveDurationMinutes(slot);
       out.totalMins += dur;
       if (slot.category === 'class') out.classMins += dur;
       else out.selfMins += dur;
@@ -339,63 +384,39 @@ export function computeWeekSummary(
   };
 }
 
-/** Syncs the current simple slots & manual lock timer to the native Android blocker plugin when installed. */
+/** Syncs the current simple slots (including break intervals) & manual lock timer using the exact main-app native Android blocker bridge. */
 export function syncSimpleNativePhoneLock(
   slots: SimpleSlot[],
   manualLockUntilMs: number,
 ): void {
-  if (typeof window === 'undefined') return;
-  const win = window as Window & {
-    Capacitor?: {
-      Plugins?: {
-        ThisWeekBlocker?: {
-          syncScheduleAndLock?: (options: {
-            slotsJson: string;
-            manualLockUntilMs: number;
-            allowlistPackages: string[];
-          }) => Promise<void>;
-        };
-      };
+  const mapped: TimetableSlot[] = slots.map((s) => {
+    const iv = getSessionIntervalWindow(s);
+    const nativeSubject: TimetableSlot['subject'] =
+      s.subject === 'chemistry' || s.subject === 'physics' ? s.subject : 'other';
+    return {
+      id: s.id,
+      day: s.day,
+      startTime: s.startTime,
+      endTime: s.endTime,
+      ...(iv
+        ? {
+            intervalStartTime: iv.startTime,
+            intervalEndTime: iv.endTime,
+          }
+        : {}),
+      specificDateISO: s.specificDateISO,
+      category: s.category,
+      subject: nativeSubject,
+      title: s.title,
+      subtitle: SIMPLE_SUBJECT_META[s.subject].label,
+      autoBlock: s.autoBlock,
+      mode: 'online',
+      travelBeforeMins: 0,
+      travelAfterMins: 0,
     };
-  };
-  const plugin = win.Capacitor?.Plugins?.ThisWeekBlocker;
-  if (!plugin || typeof plugin.syncScheduleAndLock !== 'function') return;
+  });
 
-  const mapped = slots.map((s) => ({
-    id: s.id,
-    day: s.day,
-    startTime: s.startTime,
-    endTime: s.endTime,
-    specificDateISO: s.specificDateISO,
-    category: s.category,
-    subject: s.subject,
-    title: s.title,
-    subtitle: SIMPLE_SUBJECT_META[s.subject].label,
-    autoBlock: s.autoBlock,
-  }));
-
-  void plugin
-    .syncScheduleAndLock({
-      slotsJson: JSON.stringify(mapped),
-      manualLockUntilMs,
-      allowlistPackages: [
-        'com.samsung.android.dialer',
-        'com.samsung.android.incallui',
-        'com.android.incallui',
-        'com.google.android.dialer',
-        'com.android.dialer',
-        'com.android.server.telecom',
-        'com.samsung.android.app.contacts',
-        'com.android.contacts',
-        'com.google.android.contacts',
-        'com.sec.android.app.popupcalculator',
-        'com.samsung.android.calculator',
-        'com.android.calculator2',
-        'com.android.settings',
-        'com.risinu.thisweek',
-      ],
-    })
-    .catch(() => {});
+  void syncNativeBlockerAndAlarms(mapped, manualLockUntilMs);
 }
 
 export function triggerHaptic(kind: 'tick' | 'success' = 'tick'): void {

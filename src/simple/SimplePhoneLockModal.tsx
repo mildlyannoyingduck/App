@@ -1,4 +1,4 @@
-import { Lock, ShieldCheck, Unlock, X } from 'lucide-react';
+import { CheckCircle2, Coffee, Lock, ShieldAlert, ShieldCheck, Unlock, X } from 'lucide-react';
 import { memo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { SimpleLockInfo } from './types';
@@ -7,8 +7,10 @@ import { triggerHaptic } from './utils';
 interface SimplePhoneLockModalProps {
   open: boolean;
   lockInfo: SimpleLockInfo;
+  missingPermissionsCount: number;
   onStartManualLock: (minutes: number) => void;
   onStopManualLock: () => void;
+  onOpenPermissions: () => void;
   onClose: () => void;
 }
 
@@ -21,8 +23,10 @@ const LOCK_DURATIONS = [
 export const SimplePhoneLockModal = memo(function SimplePhoneLockModal({
   open,
   lockInfo,
+  missingPermissionsCount,
   onStartManualLock,
   onStopManualLock,
+  onOpenPermissions,
   onClose,
 }: SimplePhoneLockModalProps) {
   useEffect(() => {
@@ -67,12 +71,36 @@ export const SimplePhoneLockModal = memo(function SimplePhoneLockModal({
           </button>
         </div>
 
+        {missingPermissionsCount > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('tick');
+              onClose();
+              onOpenPermissions();
+            }}
+            className="mt-3 flex min-h-[44px] w-full items-center justify-between gap-2 rounded-[20px] border border-amber-400/70 bg-amber-500/18 px-3.5 py-2 text-left text-xs font-semibold text-amber-900 transition-transform active:scale-[0.98] dark:text-amber-100"
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+              <span>
+                {missingPermissionsCount} Lock / Alarm {missingPermissionsCount === 1 ? 'Permission' : 'Permissions'} Needed
+              </span>
+            </span>
+            <span className="shrink-0 rounded-full bg-amber-500 px-2.5 py-0.5 text-[10.5px] font-bold text-white">
+              Grant →
+            </span>
+          </button>
+        )}
+
         {/* Status Card */}
         <div
           className={`mt-4 rounded-[24px] p-4 ${
             lockInfo.active
               ? 'ios-glass-hero border-emerald-400/55 dark:border-emerald-400/40'
-              : 'ios-glass-tile'
+              : lockInfo.onBreak
+                ? 'ios-glass-tile border border-amber-400/50 dark:border-amber-300/35'
+                : 'ios-glass-tile'
           }`}
         >
           <div className="flex items-center gap-3">
@@ -80,11 +108,15 @@ export const SimplePhoneLockModal = memo(function SimplePhoneLockModal({
               className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
                 lockInfo.active
                   ? 'bg-emerald-500 text-white shadow-[0_8px_20px_rgba(16,185,129,0.35)]'
-                  : 'bg-sky-500/15 text-sky-700 dark:bg-cyan-400/18 dark:text-cyan-200'
+                  : lockInfo.onBreak
+                    ? 'bg-amber-500/20 text-amber-700 dark:bg-amber-400/20 dark:text-amber-200'
+                    : 'bg-sky-500/15 text-sky-700 dark:bg-cyan-400/18 dark:text-cyan-200'
               }`}
             >
               {lockInfo.active ? (
                 <ShieldCheck className="h-6 w-6" />
+              ) : lockInfo.onBreak ? (
+                <Coffee className="h-5 w-5" />
               ) : (
                 <Lock className="h-5 w-5" />
               )}
@@ -93,12 +125,16 @@ export const SimplePhoneLockModal = memo(function SimplePhoneLockModal({
               <h3 className="truncate text-sm font-bold">
                 {lockInfo.active
                   ? `Locked until ${lockInfo.untilTimeLabel}`
-                  : 'Phone is unlocked'}
+                  : lockInfo.onBreak
+                    ? `On break until ${lockInfo.onBreak.untilTimeLabel}`
+                    : 'Phone is unlocked'}
               </h3>
               <p className="mt-0.5 truncate text-xs text-[#0B234A]/72 dark:text-sky-200/75">
                 {lockInfo.active
                   ? lockInfo.title
-                  : 'Slots with Lock On block distracting apps automatically.'}
+                  : lockInfo.onBreak
+                    ? `Paused during ${lockInfo.onBreak.title} interval`
+                    : 'Slots with Lock On block distracting apps automatically.'}
               </p>
             </div>
           </div>
@@ -133,6 +169,35 @@ export const SimplePhoneLockModal = memo(function SimplePhoneLockModal({
             </button>
           )}
         </div>
+
+        {/* Permissions Check Shortcut */}
+        <button
+          type="button"
+          onClick={() => {
+            triggerHaptic('tick');
+            onClose();
+            onOpenPermissions();
+          }}
+          className="ios-glass-control mt-3 flex min-h-[44px] w-full items-center justify-between rounded-full px-4 text-xs font-semibold"
+        >
+          <span className="inline-flex items-center gap-2 text-[#07142B] dark:text-white">
+            {missingPermissionsCount > 0 ? (
+              <ShieldAlert className="h-4 w-4 text-orange-500" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+            )}
+            <span>Android Lock &amp; Alarm Permissions</span>
+          </span>
+          <span
+            className={
+              missingPermissionsCount > 0
+                ? 'text-orange-600 dark:text-orange-300'
+                : 'text-emerald-600 dark:text-emerald-300'
+            }
+          >
+            {missingPermissionsCount > 0 ? `${missingPermissionsCount} Needed` : 'Ready'}
+          </span>
+        </button>
 
         <p className="mt-3.5 px-1 text-[11px] leading-relaxed text-[#0B234A]/68 dark:text-sky-200/70">
           Essential apps like Phone, Contacts, Calculator, Settings, and this study app always stay available during a lock.

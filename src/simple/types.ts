@@ -22,6 +22,10 @@ export interface SimpleSlot {
   startTime: string;
   /** 24-hour HH:mm format */
   endTime: string;
+  /** Optional 24-hour HH:mm break start inside slot (excluded from study hours and phone lock) */
+  intervalStartTime?: string;
+  /** Optional 24-hour HH:mm break end inside slot (excluded from study hours and phone lock) */
+  intervalEndTime?: string;
   /** Automatically locks the phone during this slot */
   autoBlock: boolean;
 }
@@ -36,6 +40,10 @@ export interface SimpleLockInfo {
   title: string;
   untilTimeLabel: string;
   untilTimestampMs: number;
+  onBreak?: {
+    title: string;
+    untilTimeLabel: string;
+  };
 }
 
 export interface SimpleSubjectMeta {

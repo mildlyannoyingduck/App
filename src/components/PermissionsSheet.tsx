@@ -24,6 +24,7 @@ interface PermissionsSheetProps {
   initialStatus?: NativePermissionStatus | null;
   onStatusUpdated?: (status: NativePermissionStatus) => void;
   onClose: () => void;
+  appName?: string;
 }
 
 interface PermItem {
@@ -49,6 +50,7 @@ export function PermissionsSheet({
   initialStatus,
   onStatusUpdated,
   onClose,
+  appName = 'This Week',
 }: PermissionsSheetProps) {
   const [perms, setPerms] = useState<NativePermissionStatus>(() =>
     normalizePermissionStatus(initialStatus, false),
@@ -345,13 +347,13 @@ export function PermissionsSheet({
             }}
             className="tactile-press min-h-[46px] w-full rounded-full bg-emerald-600 text-xs font-semibold text-white shadow-lg shadow-emerald-600/25 dark:bg-emerald-500"
           >
-            Done · Start Using This Week
+            Done · Start Using {appName}
           </button>
         )}
       </div>
 
       <p className="mt-3.5 text-center text-[10.5px] font-medium tabular-nums text-[#0B234A]/45 dark:text-sky-200/40">
-        This Week · v{pkg.version}
+        {appName} · v{pkg.version}
       </p>
     </CrystalSheet>
   );

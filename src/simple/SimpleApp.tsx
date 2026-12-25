@@ -5,6 +5,13 @@ import {
   CrystalShieldIcon,
   CrystalTimetableIcon,
 } from '../components/CrystalIcons';
+import { PermissionsSheet } from '../components/PermissionsSheet';
+import {
+  fetchNativePermissions,
+  normalizePermissionStatus,
+  subscribeNativePermissionsChanged,
+} from '../native/thisWeekBridge';
+import type { NativePermissionStatus } from '../types';
 import { SimpleHome } from './SimpleHome';
 import { SimplePhoneLockModal } from './SimplePhoneLockModal';
 import { SimpleSlotModal } from './SimpleSlotModal';
@@ -45,6 +52,10 @@ export default function SimpleApp() {
   const [now, setNow] = useState<Date>(() => new Date());
 
   const [phoneLockOpen, setPhoneLockOpen] = useState(false);
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const [nativePerms, setNativePerms] = useState<NativePermissionStatus>(() =>
+    normalizePermissionStatus(null, false),
+  );
   const [slotModalState, setSlotModalState] = useState<{
     open: boolean;
     editingSlot: SimpleSlot | null;
@@ -78,6 +89,64 @@ export default function SimpleApp() {
     saveSimpleManualLockUntil(manualLockUntil);
   }, [manualLockUntil]);
 
+  // Fetch and subscribe to native lock/alarm permissions (exact parity with main app)
+  useEffect(() => {
+    let active = true;
+    fetchNativePermissions()
+      .then((status) => {
+        if (!active) return;
+        setNativePerms(status);
+        if (
+          status.isNativeAndroid &&
+          (!status.notifications ||
+            !status.usageAccess ||
+            !status.overlayAccess ||
+            !status.batteryUnrestricted)
+        ) {
+          setPermissionsOpen(true);
+        }
+      })
+      .catch(() => {
+        // Ignore bridge errors at startup
+      });
+
+    const handleResume = () => {
+      if (document.hidden) return;
+      fetchNativePermissions()
+        .then((status) => {
+          if (active) setNativePerms(status);
+        })
+        .catch(() => {
+          // Ignore bridge errors on resume
+        });
+    };
+
+    window.addEventListener('focus', handleResume);
+    window.addEventListener('pageshow', handleResume);
+    document.addEventListener('visibilitychange', handleResume);
+
+    let unsubNative: () => void = () => {};
+    try {
+      unsubNative = subscribeNativePermissionsChanged((status) => {
+        if (active) setNativePerms(status);
+      });
+    } catch {
+      unsubNative = () => {};
+    }
+
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleResume);
+      window.removeEventListener('pageshow', handleResume);
+      document.removeEventListener('visibilitychange', handleResume);
+      try {
+        unsubNative();
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  }, []);
+
   // Sync native phone lock whenever schedule or timer changes
   useEffect(() => {
     syncSimpleNativePhoneLock(slots, manualLockUntil);
@@ -107,6 +176,18 @@ export default function SimpleApp() {
     () => computeSimpleLockInfo(slots, manualLockUntil, now),
     [slots, manualLockUntil, now],
   );
+
+  const missingPermCount = useMemo(() => {
+    if (!nativePerms.isNativeAndroid) {
+      return nativePerms.notifications ? 0 : 1;
+    }
+    let count = 0;
+    if (!nativePerms.notifications) count += 1;
+    if (!nativePerms.usageAccess) count += 1;
+    if (!nativePerms.overlayAccess) count += 1;
+    if (!nativePerms.batteryUnrestricted) count += 1;
+    return count;
+  }, [nativePerms]);
 
   const handleSaveSlot = useCallback((nextSlot: SimpleSlot) => {
     setSlots((prev) => {
@@ -242,6 +323,12 @@ export default function SimpleApp() {
                   }`}
                 />
                 <span>{lockInfo.active ? 'Locked' : 'Phone Lock'}</span>
+                {missingPermCount > 0 && !lockInfo.active && (
+                  <span
+                    aria-label="Permissions needed"
+                    className="h-1.5 w-1.5 rounded-full bg-amber-500"
+                  />
+                )}
               </button>
 
               <button
@@ -271,11 +358,13 @@ export default function SimpleApp() {
               slots={slots}
               logs={logs}
               lockInfo={lockInfo}
+              missingPermissionsCount={missingPermCount}
               onToggleDone={handleToggleDone}
               onToggleSlotLock={handleToggleSlotLock}
               onAddSlot={() => handleOpenAddSlot()}
               onEditSlot={handleOpenEditSlot}
               onOpenPhoneLock={() => setPhoneLockOpen(true)}
+              onOpenPermissions={() => setPermissionsOpen(true)}
               onGoToTimetable={() => setActiveTab('timetable')}
             />
           ) : (
@@ -383,9 +472,20 @@ export default function SimpleApp() {
       <SimplePhoneLockModal
         open={phoneLockOpen}
         lockInfo={lockInfo}
+        missingPermissionsCount={missingPermCount}
         onStartManualLock={handleStartManualLock}
         onStopManualLock={handleStopManualLock}
+        onOpenPermissions={() => setPermissionsOpen(true)}
         onClose={() => setPhoneLockOpen(false)}
+      />
+
+      {/* Native Android / Browser Permissions Sheet (exact match to main app) */}
+      <PermissionsSheet
+        open={permissionsOpen}
+        initialStatus={nativePerms}
+        onStatusUpdated={setNativePerms}
+        onClose={() => setPermissionsOpen(false)}
+        appName="StudyLock"
       />
     </div>
   );

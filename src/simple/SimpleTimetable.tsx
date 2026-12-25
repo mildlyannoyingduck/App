@@ -2,6 +2,7 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Coffee,
   Lock,
   Plus,
 } from 'lucide-react';
@@ -19,7 +20,8 @@ import {
   formatTime12h,
   formatWeekRangeLabel,
   getDayOfWeek,
-  getDurationMinutes,
+  getEffectiveDurationMinutes,
+  getSimpleIntervalWindow,
   getSlotsForDate,
   getWeekDatesForOffset,
   isSlotDoneOnDate,
@@ -328,6 +330,16 @@ export const SimpleTimetable = memo(function SimpleTimetable({
                         const heightPx = Math.max(26, ((endMin - startMin) / 60) * HOUR_HEIGHT);
                         const meta = SIMPLE_SUBJECT_META[slot.subject];
                         const done = isSlotDoneOnDate(logs, d.dateISO, slot.id);
+                        const iv = getSimpleIntervalWindow(slot);
+                        const spanMins = Math.max(1, endMin - startMin);
+                        const ivTopPct =
+                          iv && iv.startMin < endMin
+                            ? Math.max(0, Math.min(100, ((Math.max(iv.startMin, startMin) - startMin) / spanMins) * 100))
+                            : null;
+                        const ivHeightPct =
+                          iv && ivTopPct !== null
+                            ? Math.max(0, Math.min(100 - ivTopPct, ((Math.min(iv.endMin, endMin) - Math.max(iv.startMin, startMin)) / spanMins) * 100))
+                            : 0;
 
                         return (
                           <button
@@ -345,7 +357,17 @@ export const SimpleTimetable = memo(function SimpleTimetable({
                               height: `${heightPx}px`,
                             }}
                           >
-                            <div className="flex items-start justify-between gap-1">
+                            {iv && ivTopPct !== null && ivHeightPct > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-x-0 border-y border-dashed border-amber-500/60 bg-amber-400/22 dark:border-amber-300/50 dark:bg-amber-300/18"
+                                style={{
+                                  top: `${ivTopPct}%`,
+                                  height: `${ivHeightPct}%`,
+                                }}
+                              />
+                            )}
+                            <div className="relative z-10 flex items-start justify-between gap-1">
                               <span
                                 className={`truncate text-[10.5px] font-bold leading-tight text-[#07142B] dark:text-white ${
                                   done ? 'line-through' : ''
@@ -359,13 +381,18 @@ export const SimpleTimetable = memo(function SimpleTimetable({
                               </span>
                             </div>
                             {heightPx >= 38 && (
-                              <span className={`tabular-nums truncate text-[9.5px] font-semibold ${meta.text}`}>
+                              <span className={`tabular-nums relative z-10 truncate text-[9.5px] font-semibold ${meta.text}`}>
                                 {formatTime12h(slot.startTime)}
                               </span>
                             )}
                             {heightPx >= 54 && (
-                              <span className="truncate text-[9px] font-medium text-[#0B234A]/68 dark:text-sky-200/72">
-                                {meta.shortLabel}
+                              <span className="relative z-10 flex items-center gap-1 truncate text-[9px] font-medium text-[#0B234A]/68 dark:text-sky-200/72">
+                                <span className="truncate">{meta.shortLabel}</span>
+                                {iv && (
+                                  <span className="shrink-0 font-bold text-amber-700 dark:text-amber-300">
+                                    · Brk {formatDuration(iv.durationMins)}
+                                  </span>
+                                )}
                               </span>
                             )}
                           </button>
@@ -431,7 +458,8 @@ export const SimpleTimetable = memo(function SimpleTimetable({
                 {dayViewSlots.map((slot) => {
                   const meta = SIMPLE_SUBJECT_META[slot.subject];
                   const done = isSlotDoneOnDate(logs, selectedDayInfo.dateISO, slot.id);
-                  const dur = getDurationMinutes(slot.startTime, slot.endTime);
+                  const dur = getEffectiveDurationMinutes(slot);
+                  const iv = getSimpleIntervalWindow(slot);
 
                   return (
                     <div
@@ -468,6 +496,14 @@ export const SimpleTimetable = memo(function SimpleTimetable({
                             {' · '}
                             {slot.category === 'class' ? 'Class' : 'Self-Study'}
                           </p>
+                          {iv && (
+                            <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                              <Coffee className="h-3 w-3 shrink-0" />
+                              <span className="tabular-nums">
+                                Break {formatTime12h(iv.startTime)} – {formatTime12h(iv.endTime)} ({formatDuration(iv.durationMins)})
+                              </span>
+                            </p>
+                          )}
                         </div>
                       </button>
 
