@@ -13,7 +13,7 @@ import {
   SubjectId,
   WealthTierId,
 } from '../types';
-import { formatCurrency } from '../utils/exchangeRate';
+import { formatCurrency, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
 import { getWealthTierById } from '../utils/wealthEngine';
 import { CrystalPaletteIcon, CrystalShieldIcon } from './CrystalIcons';
@@ -63,6 +63,7 @@ export const TopBar = memo(function TopBar({
   liveBannerSubject,
   onOpenLiveBanner,
 }: TopBarProps) {
+  const currencyVer = useCurrencySync();
   const subjMeta = liveBannerSubject ? (SUBJECT_META[liveBannerSubject] ?? SUBJECT_META.other) : null;
   const tier = getWealthTierById(wealthTierId);
 
@@ -189,6 +190,7 @@ export const TopBar = memo(function TopBar({
             <RollingNumber
               value={netWorthUsd}
               format={formatCompactNetWorth}
+              formatKey={currencyVer || `${currencyMode}-${usdToLkr ?? 'offline'}`}
               durationMs={460}
               className="tabular-nums font-extrabold"
             />

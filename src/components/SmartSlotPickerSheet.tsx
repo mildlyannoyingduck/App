@@ -38,7 +38,7 @@ import {
   parseISODateLocal,
 } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import {
   ACADEMIC_PAYOUTS_USD,
   computeSelfStudyEarningsForSession,
@@ -138,6 +138,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
   onConfirmBatchSlots,
   onClose,
 }: SmartSlotPickerSheetProps) {
+  useCurrencySync();
   const todayISO = getTodayISO();
   const [mode, setMode] = useState<'auto' | 'manual'>('auto');
   const [durMins, setDurMins] = useState<number>(60);

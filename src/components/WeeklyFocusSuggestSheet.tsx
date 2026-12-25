@@ -17,7 +17,7 @@ import {
   SubjectId,
   TimetableSlot,
 } from '../types';
-import { formatUsdCompact, formatUsdFull } from '../utils/exchangeRate';
+import { formatUsdCompact, formatUsdFull, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
 import {
   SuggestedWeeklyTaskPlan,
@@ -64,6 +64,7 @@ export const WeeklyFocusSuggestSheet = memo(function WeeklyFocusSuggestSheet({
   onAcceptAndSchedule,
   onClose,
 }: WeeklyFocusSuggestSheetProps) {
+  useCurrencySync();
   const [selectedSubject, setSelectedSubject] = useState<SubjectId | undefined>(undefined);
   const [taskIdx, setTaskIdx] = useState(0);
   const [durationMins, setDurationMins] = useState(60);

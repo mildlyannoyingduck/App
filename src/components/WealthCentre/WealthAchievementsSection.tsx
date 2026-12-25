@@ -92,7 +92,7 @@ export function WealthAchievementsSection({
               <span>Sovereign Reserve &amp; Dividend Monday</span>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-[#0B234A]/76 dark:text-sky-100/78">
-              Unlocks at $25,000,000 Net Worth (Zenith Billionaire). Allocate Liquid Cash into Reserved Endowment to earn weekly Monday dividends (+1.5% base, +3.0% on 7d+ study streak).
+              Unlocks at {formatUsdFull(25_000_000)} Net Worth (Zenith Billionaire). Allocate Liquid Cash into Reserved Endowment to earn weekly Monday dividends (+1.5% base, +3.0% on 7d+ study streak).
             </p>
           </div>
           <div className="wealth-tile min-w-0 shrink-0 overflow-hidden rounded-[24px] px-4 py-2.5 text-left sm:text-right">

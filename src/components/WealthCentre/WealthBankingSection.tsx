@@ -17,6 +17,7 @@ const CATEGORY_LABELS: Record<WealthTransactionCategory | 'all', string> = {
   study_earning: 'Study Work',
   academic_bonus: 'Grades & Milestones',
   salary_payroll: 'Payroll',
+  assistant_payroll: 'Staff Payroll',
   dividend_yield: 'Dividends',
   sovereign_reserve: 'Sovereign Reserve',
   asset_purchase: 'Purchases',

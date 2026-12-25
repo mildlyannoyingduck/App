@@ -1,6 +1,6 @@
 import { ArrowRight, Briefcase, Car, Gem, Landmark, ShieldCheck, TrendingUp } from 'lucide-react';
 import { CurrencyDisplayMode, WealthSectionId, WealthState } from '../../types';
-import { formatCurrencyByMode, formatUsdCompact } from '../../utils/exchangeRate';
+import { formatCurrency, formatCurrencyByMode, formatUsdCompact } from '../../utils/exchangeRate';
 import { haptics } from '../../utils/haptics';
 import {
   computeNetWorthUsd,
@@ -399,8 +399,15 @@ export function WealthOverviewSection({
             <TrendingUp className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           </span>
           <span className="min-w-0 break-words">
-            Self-study pays cumulatively from <strong className="tabular-nums">$2,500</strong> to{' '}
-            <strong className="tabular-nums">$8,500 / 30m</strong>, boosted by your{' '}
+            Self-study pays cumulatively from{' '}
+            <strong className="tabular-nums">
+              {formatCurrency(2_500, { mode, rate: usdToLkr, compact: true })}
+            </strong>{' '}
+            to{' '}
+            <strong className="tabular-nums">
+              {formatCurrency(8_500, { mode, rate: usdToLkr, compact: true })} / 30m
+            </strong>
+            , boosted by your{' '}
             <strong className="tabular-nums">+{streakPct}%</strong> streak multiplier.
           </span>
         </div>

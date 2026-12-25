@@ -5,7 +5,7 @@ import { PaperEntry, PaperFormat, PaperReviewStatus, StudyChecklistItem, StudyTa
 import { countChecklistProgress } from '../utils/checklistUtils';
 import { getTodayISO } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
-import { formatUsdFull } from '../utils/exchangeRate';
+import { formatUsdFull, useCurrencySync } from '../utils/exchangeRate';
 import { ACADEMIC_PAYOUTS_USD } from '../utils/wealthEngine';
 import { CrystalSheet, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 
@@ -71,6 +71,7 @@ export const PapersView = memo(function PapersView({
   onToggleReviewStatus,
   isDark,
 }: PapersViewProps) {
+  useCurrencySync();
   const [subjectFilter, setSubjectFilter] = useState<SubjectId>('biology');
   const [seriesMode, setSeriesMode] = useState<SeriesMode>('combined');
   const [selectedPointId, setSelectedPointId] = useState<string | null>(null);

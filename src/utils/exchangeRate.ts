@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { CurrencyDisplayMode, ExchangeRateState } from '../types';
 
 const FX_CACHE_KEY = 'thisweek_fx_usd_lkr_v1';
@@ -140,6 +141,32 @@ export async function fetchLatestUsdLkrRate(): Promise<ExchangeRateState> {
     // Offline or network blocked
   }
 
+  // Tertiary endpoint: exchangerate-api v4 free JSON feed
+  try {
+    const res = await fetchWithTimeout('https://api.exchangerate-api.com/v4/latest/USD');
+    if (res.ok) {
+      const json = (await res.json()) as {
+        rates?: Record<string, number>;
+      };
+      const lkr = json?.rates?.LKR;
+      if (typeof lkr === 'number' && Number.isFinite(lkr) && lkr > 10) {
+        const rounded = Math.round(lkr * 100) / 100;
+        const payload: CachedFxPayload = {
+          usdToLkr: rounded,
+          sourceLabel: 'ExchangeRate-API v4 (USD/LKR)',
+          fetchedAtMs: nowMs,
+        };
+        saveCachedExchangeRate(payload);
+        return {
+          ...payload,
+          status: 'live',
+        };
+      }
+    }
+  } catch {
+    // Offline or network blocked
+  }
+
   if (cached.usdToLkr !== null) {
     return {
       ...cached,
@@ -159,14 +186,52 @@ export async function fetchLatestUsdLkrRate(): Promise<ExchangeRateState> {
 
 let _activeCurrencyMode: CurrencyDisplayMode = 'usd';
 let _activeUsdToLkr: number | null = null;
+let _currencyVersion = 'usd::null';
+const _currencyListeners = new Set<() => void>();
 
-export function setGlobalCurrencyConfig(mode: CurrencyDisplayMode, rate: number | null): void {
+export function setGlobalCurrencyConfig(
+  mode: CurrencyDisplayMode,
+  rate: number | null,
+  notify = true,
+): void {
+  const nextVer = `${mode}::${rate ?? 'null'}`;
+  if (_activeCurrencyMode === mode && _activeUsdToLkr === rate && _currencyVersion === nextVer) {
+    return;
+  }
   _activeCurrencyMode = mode;
   _activeUsdToLkr = rate;
+  _currencyVersion = nextVer;
+  if (notify) {
+    for (const listener of _currencyListeners) {
+      listener();
+    }
+  }
 }
 
 export function getGlobalCurrencyConfig(): { mode: CurrencyDisplayMode; rate: number | null } {
   return { mode: _activeCurrencyMode, rate: _activeUsdToLkr };
+}
+
+function subscribeCurrencyConfig(listener: () => void): () => void {
+  _currencyListeners.add(listener);
+  return () => {
+    _currencyListeners.delete(listener);
+  };
+}
+
+function getCurrencyVersionSnapshot(): string {
+  return _currencyVersion;
+}
+
+/**
+ * React hook subscribing any memoized component to global USD/LKR/DUAL currency switches.
+ */
+export function useCurrencySync(): string {
+  return useSyncExternalStore(
+    subscribeCurrencyConfig,
+    getCurrencyVersionSnapshot,
+    getCurrencyVersionSnapshot,
+  );
 }
 
 export function formatUsdRawFull(amountUsd: number, signed = false): string {

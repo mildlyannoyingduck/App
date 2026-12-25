@@ -14,7 +14,7 @@ import {
 import { AutoPlanDraftBlock, buildAutoPlanForDay } from '../utils/autoPlanDay';
 import { formatShortDateISO } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import { evaluateDailyStudyGrade } from '../utils/studyGrades';
 import { formatDuration, formatTime12h } from '../utils/timeUtils';
 import { computeSelfStudyEarningsForSession } from '../utils/wealthEngine';
@@ -51,6 +51,7 @@ export const AutoPlanDaySheet = memo(function AutoPlanDaySheet({
   onApplyBlocks,
   onClose,
 }: AutoPlanDaySheetProps) {
+  useCurrencySync();
   const [excludedTimeWindows, setExcludedTimeWindows] = useState<TimeExclusionWindow[]>([]);
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import {
   FridayAnchor,
   FridayWeekMode,
   FridayWeekOverrides,
+  KavindiProfileState,
   ManagedClassEntry,
   MissedLessonItem,
   PaperEntry,
@@ -21,7 +22,11 @@ import {
   DEFAULT_STUDIO_CONFIG,
 } from './progressionEngine';
 import { getEffectiveDurationMinutes } from './timeUtils';
-import { createInitialWealthState, migrateProgressionToWealth } from './wealthEngine';
+import {
+  createDefaultKavindiProfileState,
+  createInitialWealthState,
+  migrateProgressionToWealth,
+} from './wealthEngine';
 
 const KEYS = {
   slots: 'thisweek_slots_v1',
@@ -47,6 +52,7 @@ const KEYS = {
   unifiedSessionsV503: 'thisweek_unified_sessions_v503',
   seriesTemplates: 'thisweek_series_templates_v599',
   wealth: 'thisweek_wealth_v8',
+  kavindiProfile: 'thisweek_kavindi_profile_v1',
   managedClasses: 'thisweek_managed_classes_v1',
   savedTutors: 'thisweek_saved_tutors_v1',
 };
@@ -841,6 +847,36 @@ export function saveSavedTutors(tutors: string[]): void {
   safeWrite(KEYS.savedTutors, unique);
 }
 
+export function loadKavindiProfile(): KavindiProfileState {
+  const base = createDefaultKavindiProfileState();
+  const raw = safeReadObject<Partial<KavindiProfileState>>(KEYS.kavindiProfile, {});
+  return {
+    ...base,
+    ...raw,
+    dailySalaryUsd:
+      typeof raw.dailySalaryUsd === 'number' && Number.isFinite(raw.dailySalaryUsd)
+        ? Math.max(0, Math.round(raw.dailySalaryUsd))
+        : base.dailySalaryUsd,
+    netWorthUsd:
+      typeof raw.netWorthUsd === 'number' && Number.isFinite(raw.netWorthUsd)
+        ? Math.max(0, Math.round(raw.netWorthUsd))
+        : base.netWorthUsd,
+    totalSalaryPaidUsd:
+      typeof raw.totalSalaryPaidUsd === 'number' && Number.isFinite(raw.totalSalaryPaidUsd)
+        ? Math.max(0, Math.round(raw.totalSalaryPaidUsd))
+        : base.totalSalaryPaidUsd,
+    daysEmployed:
+      typeof raw.daysEmployed === 'number' && Number.isFinite(raw.daysEmployed)
+        ? Math.max(1, Math.round(raw.daysEmployed))
+        : base.daysEmployed,
+    payrollHistory: Array.isArray(raw.payrollHistory) ? raw.payrollHistory : [],
+  };
+}
+
+export function saveKavindiProfile(profile: KavindiProfileState): void {
+  safeWrite(KEYS.kavindiProfile, profile);
+}
+
 export interface ThisWeekBackupData {
   slots: TimetableSlot[];
   fridayAnchor: FridayAnchor;
@@ -855,6 +891,7 @@ export interface ThisWeekBackupData {
   calmBackdrop: boolean;
   progression?: ProgressionState;
   wealth?: WealthState;
+  kavindiProfile?: KavindiProfileState;
   studio?: AppearanceStudioConfig;
   seriesTemplates?: SeriesTemplate[];
   managedClasses?: ManagedClassEntry[];
@@ -887,6 +924,7 @@ export function buildVaultSnapshot(custom?: Partial<ThisWeekBackupData>): ThisWe
       calmBackdrop: custom?.calmBackdrop ?? loadCalmBackdrop(),
       progression: custom?.progression ?? loadProgressionState(),
       wealth: custom?.wealth ?? loadWealthState() ?? undefined,
+      kavindiProfile: custom?.kavindiProfile ?? loadKavindiProfile(),
       studio: custom?.studio ?? loadStudioConfig(),
       seriesTemplates: custom?.seriesTemplates ?? loadSeriesTemplates(),
       managedClasses: custom?.managedClasses ?? loadManagedClasses(),
@@ -1058,6 +1096,7 @@ export function applyVaultBundle(bundle: ThisWeekBackupBundle): void {
   saveCalmBackdrop(data.calmBackdrop);
   if (data.progression) saveProgressionState(data.progression);
   if (data.wealth) saveWealthState(data.wealth);
+  if (data.kavindiProfile) saveKavindiProfile(data.kavindiProfile);
   if (data.studio) saveStudioConfig(data.studio);
   if (Array.isArray(data.seriesTemplates)) saveSeriesTemplates(data.seriesTemplates);
   if (Array.isArray(data.managedClasses)) saveManagedClasses(data.managedClasses);

@@ -35,7 +35,6 @@ import {
   FridayAnchor,
   FridayWeekMode,
   FridayWeekOverrides,
-  ManagedClassEntry,
   MissedLessonItem,
   SeriesRecurrencePattern,
   SeriesTemplate,
@@ -57,7 +56,7 @@ import {
   parseISODateLocal,
 } from '../utils/dateUtils';
 import { countChecklistProgress } from '../utils/checklistUtils';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
 import { minutesToHHMM } from '../utils/schedulerEngine';
 import { computeSelfStudyEarningsForSession, computeSlotCashPreview } from '../utils/wealthEngine';
@@ -76,7 +75,6 @@ import {
   CrystalStarIcon,
   CustomGlyphIcon,
 } from './CrystalIcons';
-import { ClassesSectionPanel } from './ClassesSectionPanel';
 import { CrystalSheet, InfoTip, LiquidSegmentedControl, LiquidSwitch } from './FluidControls';
 import { RegularSlotDetailSheet } from './RegularSlotDetailSheet';
 import { SeriesRing } from './SeriesSessionPrimitives';
@@ -129,27 +127,10 @@ interface PlannerViewProps {
   onPushUndo?: (label: string) => void;
   onStartFocusSession?: (slot: TimetableSlot) => void;
   onCreateWrapUpRescueSeries?: (task: StudyTask, unfinishedChecklist: StudyChecklistItem[]) => void;
-  managedClasses?: ManagedClassEntry[];
-  savedTutors?: string[];
-  onAddManagedClass?: (
-    entry: ManagedClassEntry,
-    syncToTimetable: boolean,
-    openReviseAfterSave?: boolean,
-  ) => void;
-  onUpdateManagedClass?: (
-    entry: ManagedClassEntry,
-    syncToTimetable: boolean,
-    openReviseAfterSave?: boolean,
-  ) => void;
-  onDeleteManagedClass?: (entryId: string, removeLinkedSlots: boolean) => void;
-  onSyncClassFixtures?: (entry: ManagedClassEntry) => void;
-  onPlanClassReviseLoop?: (entry: ManagedClassEntry, fixtureId?: string) => void;
-  onAddSavedTutor?: (name: string) => void;
-  onDeleteSavedTutor?: (name: string) => void;
 }
 
 type PlannerMode = 'queue' | 'units';
-type TaskFilterTab = 'active' | 'classes' | 'standalone' | 'homework' | 'needs-slot' | 'completed';
+type TaskFilterTab = 'active' | 'standalone' | 'homework' | 'needs-slot' | 'completed';
 
 const SUBJECT_ACTIVE_RING: Record<SubjectId, string> = {
   biology: 'ring-2 ring-emerald-400/80 dark:ring-emerald-300/75',
@@ -389,16 +370,8 @@ export const PlannerView = memo(function PlannerView({
   onPushUndo,
   onStartFocusSession,
   onCreateWrapUpRescueSeries,
-  managedClasses = [],
-  savedTutors = [],
-  onAddManagedClass,
-  onUpdateManagedClass,
-  onDeleteManagedClass,
-  onSyncClassFixtures,
-  onPlanClassReviseLoop,
-  onAddSavedTutor,
-  onDeleteSavedTutor,
 }: PlannerViewProps) {
+  useCurrencySync();
   const todayISO = getTodayISO();
 
   const dayToDateMap = useMemo(() => {
@@ -1583,7 +1556,6 @@ export const PlannerView = memo(function PlannerView({
               {(
                 [
                   { id: 'active', label: `Active (${activeTasksCount})` },
-                  { id: 'classes', label: `Classes (${managedClasses.length})` },
                   { id: 'standalone', label: `Standalone (${standaloneQueuedCount})` },
                   { id: 'homework', label: `Homework (${activeHomeworkCount})` },
                   { id: 'needs-slot', label: `Unscheduled (${needsSlotCount})` },
@@ -1603,7 +1575,7 @@ export const PlannerView = memo(function PlannerView({
                       active
                         ? tab.id === 'homework'
                           ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-white shadow-[0_6px_16px_rgba(245,158,11,0.34),inset_0_1.5px_0_rgba(255,255,255,0.65)]'
-                          : tab.id === 'standalone' || tab.id === 'classes'
+                          : tab.id === 'standalone'
                             ? 'bg-gradient-to-b from-cyan-500 to-sky-600 text-white shadow-[0_6px_16px_rgba(6,182,212,0.34),inset_0_1.5px_0_rgba(255,255,255,0.65)] dark:from-cyan-400 dark:to-sky-500 dark:text-[#04143B]'
                             : 'bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-[0_6px_16px_rgba(37,99,235,0.34),inset_0_1.5px_0_rgba(255,255,255,0.65)] dark:from-blue-400 dark:to-blue-600'
                         : 'text-[#0B234A]/78 hover:bg-white/35 dark:text-sky-200/80 dark:hover:bg-white/10'
@@ -1652,31 +1624,8 @@ export const PlannerView = memo(function PlannerView({
             </div>
           </div>
 
-          {/* Classes Tab */}
-          {filterTab === 'classes' ? (
-            <ClassesSectionPanel
-              managedClasses={managedClasses}
-              savedTutors={savedTutors}
-              slots={slots}
-              tasks={tasks}
-              dailyLogs={dailyLogs}
-              subjectFilter={subjectFilter}
-              onAddManagedClass={(entry, sync, openRev) =>
-                onAddManagedClass?.(entry, sync, openRev)
-              }
-              onUpdateManagedClass={(entry, sync, openRev) =>
-                onUpdateManagedClass?.(entry, sync, openRev)
-              }
-              onDeleteManagedClass={(id, rem) => onDeleteManagedClass?.(id, rem)}
-              onSyncClassFixtures={(entry) => onSyncClassFixtures?.(entry)}
-              onPlanClassReviseLoop={(entry, fixId) => onPlanClassReviseLoop?.(entry, fixId)}
-              onToggleReviseSlotComplete={onToggleLinkedSlotComplete}
-              onOpenReviseSeriesTask={(taskId) => setInspectTaskId(taskId)}
-              onAddSavedTutor={(name) => onAddSavedTutor?.(name)}
-              onDeleteSavedTutor={(name) => onDeleteSavedTutor?.(name)}
-            />
-          ) : /* Standalone Queued Sessions Tab */
-          filterTab === 'standalone' ? (
+          {/* Standalone Queued Sessions Tab */}
+          {filterTab === 'standalone' ? (
             visibleStandaloneSessions.length === 0 ? (
               <section className="ios-glass mt-4 flex flex-col items-center justify-center rounded-[34px] px-6 py-12 text-center">
                 <Inbox className="empty-float-breathe h-8 w-8 text-cyan-600 dark:text-cyan-300" />

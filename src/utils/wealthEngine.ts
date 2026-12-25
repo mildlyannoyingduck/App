@@ -6,6 +6,8 @@ import {
   DayCompletionLog,
   FridayAnchor,
   FridayWeekOverrides,
+  KavindiPayrollEntry,
+  KavindiProfileState,
   LeagueId,
   LuxuryMarketplaceItem,
   MissedLessonItem,
@@ -1290,3 +1292,115 @@ export function describeUnlockMeta(id: string): {
   if (gear) return { title: gear.name, costUsd: WEALTH_GEAR_COSTS_USD[gear.id] };
   return { title: id, costUsd: 10_000 };
 }
+
+export function createDefaultKavindiProfileState(
+  todayISO: string = getTodayISO(),
+): KavindiProfileState {
+  return {
+    fullName: 'Kavindi Perera',
+    role: 'Personal Study & Executive Aide',
+    age: 24,
+    location: 'Colombo, Sri Lanka',
+    bio: 'Always awake offline — organizing your A/L timetable, classes & recall loops.',
+    phoneLabel: '+94 77 ••• 2027',
+    dailySalaryUsd: 250,
+    autoPayDaily: true,
+    netWorthUsd: 18_400,
+    totalSalaryPaidUsd: 0,
+    daysEmployed: 1,
+    lastPaidDateISO: null,
+    joinedDateISO: todayISO,
+    payrollHistory: [],
+  };
+}
+
+export function applyKavindiPayrollTransaction(params: {
+  wealth: WealthState;
+  kavindi: KavindiProfileState;
+  amountUsd: number;
+  kind: 'daily_salary' | 'bonus';
+  dateISO: string;
+  exchangeRateSnapshot: number | null;
+  note?: string;
+}): {
+  ok: boolean;
+  reason?: string;
+  nextWealth: WealthState;
+  nextKavindi: KavindiProfileState;
+} {
+  const cleanAmount = Math.max(0, Math.round(params.amountUsd));
+  if (cleanAmount <= 0) {
+    return {
+      ok: false,
+      reason: 'Salary or bonus amount must be greater than $0.',
+      nextWealth: params.wealth,
+      nextKavindi: params.kavindi,
+    };
+  }
+  if (params.wealth.liquidCashUsd < cleanAmount) {
+    return {
+      ok: false,
+      reason: `Insufficient liquid cash ($${Math.round(params.wealth.liquidCashUsd).toLocaleString()} available).`,
+      nextWealth: params.wealth,
+      nextKavindi: params.kavindi,
+    };
+  }
+
+  const nowMs = Date.now();
+  const nextCash = Math.max(0, Math.round(params.wealth.liquidCashUsd - cleanAmount));
+  const txTitle =
+    params.kind === 'bonus'
+      ? `Bonus to ${params.kavindi.fullName}`
+      : `Daily Salary · ${params.kavindi.fullName}`;
+  const tx: WealthTransaction = {
+    id: `tx-kav-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+    timestampMs: nowMs,
+    dateISO: params.dateISO,
+    category: 'assistant_payroll',
+    title: txTitle,
+    subtitle:
+      params.note ??
+      (params.kind === 'bonus'
+        ? 'Performance bonus from executive account'
+        : `Daily executive aide salary ($${params.kavindi.dailySalaryUsd.toLocaleString()}/day)`),
+    amountUsd: -cleanAmount,
+    balanceAfterUsd: nextCash,
+    exchangeRateSnapshot: params.exchangeRateSnapshot,
+  };
+
+  const nextWealth = syncTierMetadata(
+    {
+      ...params.wealth,
+      liquidCashUsd: nextCash,
+      lifetimeSpentUsd: Math.round((params.wealth.lifetimeSpentUsd || 0) + cleanAmount),
+      transactions: [tx, ...params.wealth.transactions].slice(0, 320),
+    },
+    params.dateISO,
+  );
+
+  const entry: KavindiPayrollEntry = {
+    id: `kavpay-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+    dateISO: params.dateISO,
+    timestampMs: nowMs,
+    kind: params.kind,
+    amountUsd: cleanAmount,
+    note: params.note,
+  };
+
+  const isNewDay = params.kavindi.lastPaidDateISO !== params.dateISO;
+  const nextKavindi: KavindiProfileState = {
+    ...params.kavindi,
+    netWorthUsd: Math.round(params.kavindi.netWorthUsd + cleanAmount),
+    totalSalaryPaidUsd: Math.round(params.kavindi.totalSalaryPaidUsd + cleanAmount),
+    daysEmployed:
+      params.kind === 'daily_salary' && isNewDay
+        ? params.kavindi.daysEmployed + 1
+        : params.kavindi.daysEmployed,
+    lastPaidDateISO:
+      params.kind === 'daily_salary' ? params.dateISO : params.kavindi.lastPaidDateISO,
+    payrollHistory: [entry, ...params.kavindi.payrollHistory].slice(0, 120),
+  };
+
+  return { ok: true, nextWealth, nextKavindi };
+}
+

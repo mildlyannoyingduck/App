@@ -1,15 +1,21 @@
-import { RotateCcw, Send, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, RotateCcw, Send, User, X } from 'lucide-react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import kavindiAvatarImg from '../assets/images/kavindi_candid_portrait_1798211567319.jpg';
+const kavindiAvatarImg = '/assets/aistudio/file_00000000501c9211b13d855d14c510b8_e7cd02f7.png';
+import { ExchangeRateState, KavindiProfileState, WealthState } from '../types';
 import {
   AriaAction,
   AriaAppSnapshot,
+  AriaConversationContext,
   AriaMessage,
   processAriaCommand,
 } from '../utils/ariaAssistantEngine';
+import { getTodayISO } from '../utils/dateUtils';
+import { formatCurrency, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
+import { computeNetWorthUsd, createDefaultKavindiProfileState } from '../utils/wealthEngine';
 import { useBodyScrollLock } from './FluidControls';
+import { KavindiProfileSheet } from './KavindiProfileSheet';
 
 interface AriaAssistantSheetProps {
   open: boolean;
@@ -18,13 +24,21 @@ interface AriaAssistantSheetProps {
   snapshot: AriaAppSnapshot;
   onExecuteAction: (action: AriaAction) => string | null;
   hideLauncher?: boolean;
+  kavindiProfile?: KavindiProfileState;
+  wealth?: WealthState;
+  fxRate?: ExchangeRateState;
+  todayISO?: string;
+  onUpdateKavindiSalary?: (usd: number) => void;
+  onToggleKavindiAutoPay?: () => void;
+  onPayKavindiSalary?: () => { ok: boolean; message: string };
+  onGiveKavindiBonus?: (amountUsd: number) => { ok: boolean; message: string };
 }
 
 const INITIAL_ARIA_GREETING: AriaMessage = {
   id: 'aria-welcome',
   role: 'aria',
   title: "Ayubowan, I'm Kavindi",
-  text: 'Ask me for your study hours, projected weekly grade, a quick briefing, or tell me to add sessions, create a multi-season series, or clear your week — 100% offline.',
+  text: 'I control your entire app 100% offline — classes, 4-day revise loops, timetable, tasks, papers, goals, tutors, Wealth Hub, shop, abilities, cosmetics, currency, appearance, and factory reset. I remember our conversation, catch typos, check overlaps, and execute multi-action sentences in one tap.',
   buttons: [
     {
       id: 'welcome-br',
@@ -50,12 +64,20 @@ const INITIAL_ARIA_GREETING: AriaMessage = {
 
 const QUICK_CHIPS = [
   'Briefing',
-  'Hours this week',
-  'Projected weekly results',
-  'Add Bio series 10 sessions 2 seasons auto schedule',
-  'Add physics 2am to 4am Tuesday this week',
-  'Remove all sessions this week',
+  'When am I free today?',
+  'Create class Bio Revision with Kasun Mon and Fri 4pm to 6pm',
+  'Generate 4-day revise loop for Bio',
+  'What if I skip Friday Bio?',
+  'Fix my overloaded week',
+  'Buy Honda Fit',
+  'Switch to LKR',
+  'Delete all classes',
+  'Make Friday Bio biweekly',
+  'My Net Worth',
+  'Open Forbes list',
+  'Pay Kavindi salary',
   'Lock phone 45m',
+  'Factory reset',
 ];
 
 const STAT_ACCENT_CLASS: Record<'blue' | 'emerald' | 'amber' | 'rose' | 'cyan', string> = {
@@ -73,17 +95,35 @@ export function AriaAssistantSheet({
   snapshot,
   onExecuteAction,
   hideLauncher = false,
+  kavindiProfile,
+  wealth,
+  fxRate,
+  todayISO,
+  onUpdateKavindiSalary,
+  onToggleKavindiAutoPay,
+  onPayKavindiSalary,
+  onGiveKavindiBonus,
 }: AriaAssistantSheetProps) {
+  useCurrencySync();
   useBodyScrollLock(open);
 
   const [messages, setMessages] = useState<AriaMessage[]>([INITIAL_ARIA_GREETING]);
   const [input, setInput] = useState('');
   const [consumedButtons, setConsumedButtons] = useState<Record<string, boolean>>({});
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [chatContext, setChatContext] = useState<AriaConversationContext | undefined>(undefined);
   const scrollEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const resolvedKavindi = kavindiProfile ?? createDefaultKavindiProfileState(todayISO);
+  const resolvedTodayISO = todayISO ?? getTodayISO();
+  const userNetWorthUsd = wealth ? computeNetWorthUsd(wealth) : 0;
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setProfileOpen(false);
+      return;
+    }
     const t = window.setTimeout(() => {
       scrollEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }, 60);
@@ -100,7 +140,10 @@ export function AriaAssistantSheet({
       text: trimmed,
       timestampMs: Date.now(),
     };
-    const ariaReply = processAriaCommand(trimmed, snapshot, new Date());
+    const ariaReply = processAriaCommand(trimmed, snapshot, new Date(), chatContext);
+    if (ariaReply.nextContext) {
+      setChatContext(ariaReply.nextContext);
+    }
     setMessages((prev) => [...prev, userMsg, ariaReply]);
     setInput('');
   };
@@ -137,11 +180,12 @@ export function AriaAssistantSheet({
     haptics.tick();
     setMessages([INITIAL_ARIA_GREETING]);
     setConsumedButtons({});
+    setChatContext(undefined);
   };
 
   return (
     <>
-      {/* Floating Aria Pill / Sparkle Trigger Button */}
+      {/* Sculpted Arctic Liquid-Glass Floating Assistant Capsule */}
       {!open && !hideLauncher && (
         <button
           type="button"
@@ -150,18 +194,31 @@ export function AriaAssistantSheet({
             onOpen();
           }}
           aria-label="Open Kavindi Offline Assistant"
-          className="kavindi-floating-launcher ios-glass-strong tactile-press fixed bottom-[max(5.35rem,calc(env(safe-area-inset-bottom)+4.6rem))] right-3.5 z-[39] flex items-center gap-2 rounded-full border border-cyan-400/55 bg-white/75 py-1.5 pl-1.5 pr-3.5 text-xs font-bold text-[#07142B] shadow-[0_12px_30px_rgba(6,182,212,0.28),inset_0_1.5px_0_rgba(255,255,255,0.8)] backdrop-blur-2xl transition-all duration-200 hover:scale-[1.03] active:scale-95 dark:border-cyan-300/45 dark:bg-[#07183B]/80 dark:text-white sm:right-6"
+          className="kavindi-floating-launcher ios-glass-strong group fixed bottom-[max(5.35rem,calc(env(safe-area-inset-bottom)+4.6rem))] right-3.5 z-[39] flex min-h-[50px] items-center gap-2.5 overflow-hidden rounded-full border border-white/70 bg-white/80 py-1.5 pl-1.5 pr-2 text-left text-[#07142B] shadow-[0_14px_34px_rgba(7,20,43,0.14),0_2px_10px_rgba(37,99,235,0.12),inset_0_1px_0_rgba(255,255,255,0.95)] backdrop-blur-2xl transition-all duration-300 ease-out hover:-translate-y-0.5 hover:border-blue-400/50 hover:shadow-[0_18px_40px_rgba(7,20,43,0.18),0_4px_16px_rgba(14,165,233,0.18),inset_0_1px_0_rgba(255,255,255,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50 active:translate-y-0 active:scale-[0.97] dark:border-sky-300/25 dark:bg-[#07183B]/84 dark:text-white dark:shadow-[0_16px_40px_rgba(0,0,0,0.52),0_2px_16px_rgba(56,189,248,0.14),inset_0_1px_0_rgba(255,255,255,0.14)] dark:hover:border-cyan-300/45 sm:right-6"
         >
-          <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500/20 to-amber-500/20 ring-2 ring-cyan-400/80">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-blue-400/50 to-transparent dark:via-cyan-300/55"
+          />
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-blue-500/20 to-cyan-400/20 ring-1 ring-blue-500/35 shadow-sm transition-transform duration-300 group-hover:scale-[1.04] dark:ring-cyan-300/45">
             <img
               src={kavindiAvatarImg}
               alt="Kavindi"
               referrerPolicy="no-referrer"
-              className="h-full w-full scale-[1.12] object-cover object-[50%_22%]"
+              className="h-full w-full object-cover object-[50%_22%]"
             />
           </span>
-          <span className="tracking-tight">Kavindi</span>
-          <Sparkles className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300" />
+          <span className="flex flex-col pr-0.5 leading-none">
+            <span className="font-brand text-[12.5px] font-bold tracking-[-0.015em] text-[#07142B] dark:text-white">
+              Kavindi
+            </span>
+            <span className="mt-[3px] text-[9.5px] font-medium tracking-[0.04em] text-[#0B234A]/65 dark:text-sky-200/75">
+              Assistant
+            </span>
+          </span>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600/[0.08] text-blue-700 transition-all duration-300 group-hover:bg-blue-600/15 dark:bg-white/[0.1] dark:text-cyan-300 dark:group-hover:bg-cyan-400/20">
+            <ArrowUpRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-[1px] group-hover:-translate-y-[1px]" />
+          </span>
         </button>
       )}
 
@@ -181,38 +238,59 @@ export function AriaAssistantSheet({
               className="absolute inset-0"
             />
 
-            <div className="ios-glass-modal animate-water-bubble-in relative z-10 flex h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] border border-white/40 shadow-2xl dark:border-cyan-300/20 sm:h-[82dvh] sm:rounded-[34px]">
-              {/* Header with Kavindi's portrait & subtitle */}
-              <header className="ios-glass-topbar flex items-center justify-between gap-3 border-b border-white/25 px-4 py-3 dark:border-white/10">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-emerald-500/20 to-amber-500/20 ring-2 ring-cyan-400/75 shadow-md">
+            <div className="ios-glass-modal animate-water-bubble-in relative z-10 flex h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] border border-white/45 shadow-2xl dark:border-sky-300/20 sm:h-[82dvh] sm:rounded-[32px]">
+              {/* Header with Kavindi's portrait, Profile tap target & subtitle */}
+              <header className="ios-glass-topbar flex items-center justify-between gap-3 border-b border-white/30 px-4 py-3 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.tap();
+                    setProfileOpen(true);
+                  }}
+                  className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-2xl py-0.5 text-left transition hover:opacity-85"
+                  aria-label="Open Kavindi profile and salary settings"
+                >
+                  <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-full bg-gradient-to-br from-blue-500/20 to-cyan-400/20 ring-1 ring-blue-500/40 shadow-sm dark:ring-cyan-300/45">
                     <img
                       src={kavindiAvatarImg}
                       alt="Kavindi profile photo"
                       referrerPolicy="no-referrer"
-                      className="h-full w-full scale-[1.12] object-cover object-[50%_22%]"
+                      className="h-full w-full object-cover object-[50%_22%]"
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h2 className="font-brand truncate text-sm font-bold text-[#07142B] dark:text-white">
-                        Kavindi
-                      </h2>
-                      <Sparkles className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-300" />
-                    </div>
-                    <p className="truncate text-[11px] font-medium text-[#0B234A]/65 dark:text-sky-200/75">
-                      Offline Study Assistant
+                    <h2 className="font-brand truncate text-sm font-bold text-[#07142B] dark:text-white">
+                      {resolvedKavindi.fullName}
+                    </h2>
+                    <p className="truncate text-[11px] font-medium tabular-nums text-[#0B234A]/68 dark:text-sky-200/78">
+                      {formatCurrency(resolvedKavindi.dailySalaryUsd, {
+                        mode: wealth?.currencyMode,
+                        rate: fxRate?.usdToLkr,
+                      })}
+                      /day · View profile
                     </p>
                   </div>
-                </div>
+                </button>
 
                 <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      setProfileOpen(true);
+                    }}
+                    title="Kavindi Profile & Salary"
+                    aria-label="View Kavindi profile"
+                    className="ios-glass-control tactile-press flex h-10 w-10 items-center justify-center rounded-full text-blue-700 dark:text-cyan-300"
+                  >
+                    <User className="h-4 w-4" />
+                  </button>
                   <button
                     type="button"
                     onClick={handleResetChat}
                     title="Clear conversation"
                     aria-label="Clear conversation"
-                    className="ios-glass-control flex h-9 w-9 items-center justify-center rounded-full text-[#0B234A]/75 dark:text-sky-100"
+                    className="ios-glass-control flex h-10 w-10 items-center justify-center rounded-full text-[#0B234A]/80 dark:text-sky-100"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                   </button>
@@ -223,7 +301,7 @@ export function AriaAssistantSheet({
                       onClose();
                     }}
                     aria-label="Close Kavindi"
-                    className="ios-glass-control flex h-9 w-9 items-center justify-center rounded-full text-[#07142B] dark:text-white"
+                    className="ios-glass-control flex h-10 w-10 items-center justify-center rounded-full text-[#07142B] dark:text-white"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -250,15 +328,15 @@ export function AriaAssistantSheet({
                         src={kavindiAvatarImg}
                         alt="Kavindi"
                         referrerPolicy="no-referrer"
-                        className="mt-1 h-7 w-7 shrink-0 rounded-full object-cover object-[50%_22%] ring-1 ring-cyan-400/50"
+                        className="mt-1 h-7 w-7 shrink-0 rounded-full object-cover object-[50%_22%] ring-1 ring-blue-400/40 dark:ring-cyan-300/40"
                       />
                       <div className="ios-glass-tile max-w-[86%] space-y-2.5 rounded-[22px] rounded-tl-md p-3.5 text-xs text-[#07142B] dark:text-white">
                         {msg.title && (
-                          <p className="text-[11px] font-bold uppercase tracking-[0.08em] text-blue-700 dark:text-cyan-300">
+                          <p className="text-[11px] font-bold tracking-[0.04em] text-blue-700 dark:text-cyan-300">
                             {msg.title}
                           </p>
                         )}
-                        <p className="leading-relaxed text-[#0B234A]/90 dark:text-sky-100/95">
+                        <p className="whitespace-pre-line leading-relaxed text-[#0B234A]/90 dark:text-sky-100/95">
                           {msg.text}
                         </p>
 
@@ -325,8 +403,21 @@ export function AriaAssistantSheet({
                 <div ref={scrollEndRef} />
               </div>
 
-              {/* Suggestion chips + Prompt composer */}
+              {/* Suggestion chips + Active Memory Indicator + Prompt composer */}
               <div className="border-t border-white/25 bg-white/20 px-3.5 pb-[max(0.85rem,env(safe-area-inset-bottom))] pt-2.5 dark:border-white/10 dark:bg-black/25">
+                {chatContext?.lastActionLabel && (
+                  <div className="mb-1.5 flex items-center justify-between gap-2 rounded-full border border-blue-400/25 bg-blue-500/[0.08] px-2.5 py-1 text-[10px] font-medium text-blue-800 dark:border-cyan-300/20 dark:bg-cyan-400/[0.08] dark:text-cyan-200">
+                    <span className="truncate">Remembering: {chatContext.lastActionLabel}</span>
+                    <button
+                      type="button"
+                      onClick={() => setChatContext(undefined)}
+                      aria-label="Clear conversation memory"
+                      className="shrink-0 font-bold opacity-70 hover:opacity-100"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
                 <div className="no-scrollbar mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
                   {QUICK_CHIPS.map((chip) => (
                     <button
@@ -353,7 +444,7 @@ export function AriaAssistantSheet({
                     type="submit"
                     disabled={!input.trim()}
                     aria-label="Send message to Kavindi"
-                    className="tactile-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-cyan-400 to-blue-600 text-white shadow-md disabled:opacity-40"
+                    className="tactile-press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-cyan-400 via-blue-500 to-blue-700 text-white shadow-md transition disabled:opacity-40"
                   >
                     <Send className="h-4 w-4" />
                   </button>
@@ -363,6 +454,29 @@ export function AriaAssistantSheet({
           </div>,
           document.body,
         )}
+
+      <KavindiProfileSheet
+        open={open && profileOpen}
+        onClose={() => setProfileOpen(false)}
+        onFocusChat={() => {
+          window.setTimeout(() => inputRef.current?.focus(), 100);
+        }}
+        avatarSrc={kavindiAvatarImg}
+        kavindi={resolvedKavindi}
+        userLiquidCashUsd={wealth?.liquidCashUsd ?? 0}
+        userNetWorthUsd={userNetWorthUsd}
+        currencyMode={wealth?.currencyMode ?? 'usd'}
+        usdToLkr={fxRate?.usdToLkr ?? null}
+        todayISO={resolvedTodayISO}
+        onUpdateDailySalary={onUpdateKavindiSalary ?? (() => {})}
+        onToggleAutoPay={onToggleKavindiAutoPay ?? (() => {})}
+        onPaySalaryToday={
+          onPayKavindiSalary ?? (() => ({ ok: false, message: 'Payroll unavailable' }))
+        }
+        onGiveBonus={
+          onGiveKavindiBonus ?? (() => ({ ok: false, message: 'Bonus unavailable' }))
+        }
+      />
     </>
   );
 }

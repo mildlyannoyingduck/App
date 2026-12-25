@@ -155,6 +155,14 @@ export function isSlotActiveOnDate(
   if (slot.weekPattern === 'week-b' && fridayMode !== 'chem-only-week') {
     return false;
   }
+  if (slot.weekPattern === 'biweekly') {
+    const anchorMon = getMondayISOForDate(slot.biweeklyAnchorISO ?? getTodayISO());
+    const targetMon = getMondayISOForDate(dateISO);
+    const weeksDiff = Math.round(diffDaysISO(anchorMon, targetMon) / 7);
+    if (((weeksDiff % 2) + 2) % 2 !== 0) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -1641,7 +1649,10 @@ export function suggestMultiDaySeriesSlots(options: {
 }
 
 export function resolveClassCycleStartISO(
-  classSlot: Pick<TimetableSlot, 'day' | 'specificDateISO' | 'skippedDates' | 'weekPattern'>,
+  classSlot: Pick<
+    TimetableSlot,
+    'day' | 'specificDateISO' | 'skippedDates' | 'weekPattern' | 'biweeklyAnchorISO'
+  >,
   fridayResolver: FridayWeekResolver = 'bio-week',
   referenceDateISO: string = getTodayISO(),
 ): string {
@@ -1652,7 +1663,7 @@ export function resolveClassCycleStartISO(
   const mondayISO = getMondayISOForDate(referenceDateISO);
   const baseISO = addDaysISO(mondayISO, classIdx);
 
-  for (let weekShift = 0; weekShift < 6; weekShift++) {
+  for (let weekShift = 0; weekShift < 8; weekShift++) {
     const candidateISO = addDaysISO(baseISO, weekShift * 7);
     const cycleEndISO = addDaysISO(candidateISO, 6);
     if (cycleEndISO < referenceDateISO) continue;
@@ -1664,6 +1675,12 @@ export function resolveClassCycleStartISO(
     const fMode = getFridayModeForDate(candidateISO, fridayResolver);
     if (classSlot.weekPattern === 'week-a' && fMode !== 'bio-week') continue;
     if (classSlot.weekPattern === 'week-b' && fMode !== 'chem-only-week') continue;
+    if (classSlot.weekPattern === 'biweekly') {
+      const anchorMon = getMondayISOForDate(classSlot.biweeklyAnchorISO ?? referenceDateISO);
+      const candMon = getMondayISOForDate(candidateISO);
+      const weeksDiff = Math.round(diffDaysISO(anchorMon, candMon) / 7);
+      if (((weeksDiff % 2) + 2) % 2 !== 0) continue;
+    }
     return candidateISO;
   }
 

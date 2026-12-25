@@ -1,6 +1,7 @@
 import {
   CalendarCheck,
   Check,
+  ChevronDown,
   Clock,
   GraduationCap,
   Layers,
@@ -27,12 +28,21 @@ import {
   StudyTask,
   SubjectId,
   TimetableSlot,
+  WeekPattern,
 } from '../types';
-import { formatShortDateISO, getTodayISO } from '../utils/dateUtils';
+import {
+  addDaysISO,
+  diffDaysISO,
+  formatShortDateISO,
+  getDayOfWeek,
+  getMondayISOForDate,
+  getTodayISO,
+  parseISODateLocal,
+} from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
 import { isSessionDoneForSeries } from '../utils/seriesAnalytics';
 import { formatDuration, formatTime12h, getDurationMinutes } from '../utils/timeUtils';
-import { CrystalSheet, LiquidSwitch } from './FluidControls';
+import { CrystalSheet, LiquidAccordion, LiquidSwitch } from './FluidControls';
 import { GlassTimePicker } from './GlassTimePicker';
 
 const DAYS_OF_WEEK: DayOfWeek[] = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -99,13 +109,52 @@ const STAGE_LABELS: Record<RevisionStage, { code: string; name: string; offset: 
 
 const STAGE_ORDER: RevisionStage[] = ['r1', 'r2', 'r3', 'r4'];
 
+const FIXTURE_CADENCE_OPTIONS: Array<{
+  id: WeekPattern | 'one-off';
+  label: string;
+  short: string;
+}> = [
+  { id: 'every', label: 'Weekly', short: 'Weekly' },
+  { id: 'biweekly', label: 'Biweekly', short: 'Every 2w' },
+  { id: 'week-a', label: 'Week A', short: 'Week A' },
+  { id: 'week-b', label: 'Week B', short: 'Week B' },
+  { id: 'one-off', label: 'One-Off', short: 'One-Off' },
+];
+
+function describeFixtureCadence(fix: ClassFixture, todayISO: string): string {
+  const pat = fix.repeatPattern ?? 'every';
+  if (pat === 'one-off') {
+    return fix.specificDateISO ? `One-Off · ${formatShortDateISO(fix.specificDateISO)}` : 'One-Off';
+  }
+  if (pat === 'biweekly') {
+    const curMon = getMondayISOForDate(todayISO);
+    const ancMon = getMondayISOForDate(fix.biweeklyAnchorISO ?? todayISO);
+    const weeksDiff = Math.round(diffDaysISO(ancMon, curMon) / 7);
+    const isActiveThisWeek = ((weeksDiff % 2) + 2) % 2 === 0;
+    return isActiveThisWeek ? 'Biweekly · This Wk' : 'Biweekly · Next Wk';
+  }
+  if (pat === 'week-a') return 'Week A (Bio+Chem)';
+  if (pat === 'week-b') return 'Week B (Chem-Only)';
+  return 'Weekly';
+}
+
+const DAY_FULL_NAMES: Record<DayOfWeek, string> = {
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+  Fri: 'Friday',
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+};
+
 interface ClassesSectionPanelProps {
   managedClasses: ManagedClassEntry[];
   savedTutors: string[];
   slots: TimetableSlot[];
   tasks: StudyTask[];
   dailyLogs: Record<string, DayCompletionLog>;
-  subjectFilter: SubjectId | 'all';
+  subjectFilter?: SubjectId | 'all';
   onAddManagedClass: (
     entry: ManagedClassEntry,
     syncToTimetable: boolean,
@@ -142,7 +191,7 @@ export function ClassesSectionPanel({
   slots,
   tasks,
   dailyLogs,
-  subjectFilter,
+  subjectFilter: controlledSubjectFilter,
   onAddManagedClass,
   onUpdateManagedClass,
   onDeleteManagedClass,
@@ -153,8 +202,17 @@ export function ClassesSectionPanel({
   onAddSavedTutor,
   onDeleteSavedTutor,
 }: ClassesSectionPanelProps) {
+  const todayISO = getTodayISO();
+  const currentMondayISO = useMemo(() => getMondayISOForDate(todayISO), [todayISO]);
+  const nextMondayISO = useMemo(() => addDaysISO(currentMondayISO, 7), [currentMondayISO]);
+
+  const [internalSubjectFilter, setInternalSubjectFilter] = useState<SubjectId | 'all'>('all');
+  const subjectFilter = controlledSubjectFilter ?? internalSubjectFilter;
+
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [classPickerOpen, setClassPickerOpen] = useState<boolean>(false);
+  const [editingCadenceKey, setEditingCadenceKey] = useState<string | null>(null);
 
   const [presetSubFilter, setPresetSubFilter] = useState<SubjectId | 'all'>('all');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(CLASS_PRESETS[0]?.id ?? 'bio-theory');
@@ -170,6 +228,8 @@ export function ClassesSectionPanel({
       mode: 'online',
       travelBeforeMins: 0,
       travelAfterMins: 0,
+      repeatPattern: 'every',
+      biweeklyAnchorISO: currentMondayISO,
     },
   ]);
   const [autoBlock, setAutoBlock] = useState<boolean>(true);
@@ -207,7 +267,9 @@ export function ClassesSectionPanel({
     let mins = 0;
     for (const entry of managedClasses) {
       for (const f of entry.fixtures) {
-        mins += Math.max(0, getDurationMinutes(f.startTime, f.endTime));
+        if (f.repeatPattern === 'one-off') continue;
+        const d = Math.max(0, getDurationMinutes(f.startTime, f.endTime));
+        mins += f.repeatPattern === 'biweekly' ? Math.round(d / 2) : d;
       }
     }
     return mins;
@@ -216,6 +278,7 @@ export function ClassesSectionPanel({
   const openCreate = () => {
     const def = CLASS_PRESETS[0];
     setEditingId(null);
+    setClassPickerOpen(false);
     setPresetSubFilter(subjectFilter !== 'all' ? subjectFilter : 'all');
     setSelectedPresetId(def?.id ?? 'bio-theory');
     setCustomTitle(def?.title ?? 'Bio Theory');
@@ -231,6 +294,8 @@ export function ClassesSectionPanel({
         mode: def?.defaultMode ?? 'online',
         travelBeforeMins: def?.defaultMode === 'physical' ? def.defaultTravelBeforeMins : 0,
         travelAfterMins: def?.defaultMode === 'physical' ? def.defaultTravelAfterMins : 0,
+        repeatPattern: 'every',
+        biweeklyAnchorISO: currentMondayISO,
       },
     ]);
     setAutoBlock(def?.defaultAutoBlock ?? true);
@@ -241,6 +306,7 @@ export function ClassesSectionPanel({
 
   const openEdit = (entry: ManagedClassEntry) => {
     setEditingId(entry.id);
+    setClassPickerOpen(false);
     setPresetSubFilter('all');
     setSelectedPresetId(entry.classPresetId);
     setCustomTitle(entry.title);
@@ -317,12 +383,30 @@ export function ClassesSectionPanel({
         mode,
         travelBeforeMins: mode === 'physical' ? (selectedPreset?.defaultTravelBeforeMins ?? 60) : 0,
         travelAfterMins: mode === 'physical' ? (selectedPreset?.defaultTravelAfterMins ?? 60) : 0,
+        // Always start each newly added day as Weekly so users can independently set Monday vs Friday
+        repeatPattern: 'every',
+        biweeklyAnchorISO: currentMondayISO,
       },
     ]);
   };
 
   const handleUpdateFixture = (id: string, patch: Partial<ClassFixture>) => {
     setFixtures((prev) => prev.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+  };
+
+  const handleInlineFixtureUpdate = (
+    entry: ManagedClassEntry,
+    fixtureId: string,
+    patch: Partial<ClassFixture>,
+  ) => {
+    const nextFixtures = entry.fixtures.map((f) =>
+      f.id === fixtureId ? { ...f, ...patch } : f,
+    );
+    const updatedEntry: ManagedClassEntry = {
+      ...entry,
+      fixtures: nextFixtures,
+    };
+    onUpdateManagedClass(updatedEntry, true, false);
   };
 
   const handleRemoveFixture = (id: string) => {
@@ -372,9 +456,9 @@ export function ClassesSectionPanel({
   }, [clockTarget, fixtures]);
 
   return (
-    <section className="mt-4 space-y-3.5">
+    <div className="mx-auto max-w-6xl space-y-4 px-3.5 pb-28 pt-2 sm:px-6">
       {/* Aesthetic Studio Header */}
-      <div className="ios-glass-strong relative overflow-hidden rounded-[30px] border border-white/50 p-4 shadow-[0_14px_34px_rgba(7,20,43,0.12)] dark:border-cyan-300/20">
+      <div className="ios-glass-strong relative overflow-hidden rounded-[30px] border border-white/50 p-4 shadow-[0_14px_34px_rgba(7,20,43,0.12)] dark:border-cyan-300/20 sm:p-5">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-gradient-to-br from-cyan-400/25 via-blue-500/15 to-transparent blur-2xl"
@@ -385,12 +469,12 @@ export function ClassesSectionPanel({
               <GraduationCap className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="font-brand text-base font-bold tracking-tight text-[#07142B] dark:text-white">
-                Classes & Weekly Recall
-              </h3>
-              <p className="mt-0.5 text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
+              <h2 className="font-brand text-lg font-bold tracking-tight text-[#07142B] dark:text-white sm:text-xl">
+                Classes & Recall Cadence
+              </h2>
+              <p className="mt-0.5 text-[11.5px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
                 {managedClasses.length} {managedClasses.length === 1 ? 'class' : 'classes'} ·{' '}
-                {formatDuration(totalWeeklyHours)}/wk · 4-pass weekly revise
+                {formatDuration(totalWeeklyHours)} scheduled · weekly &amp; biweekly fixtures
               </p>
             </div>
           </div>
@@ -407,6 +491,33 @@ export function ClassesSectionPanel({
             <span>Add Class</span>
           </button>
         </div>
+
+        {/* Subject Filter Bar */}
+        {controlledSubjectFilter === undefined && (
+          <div className="relative z-10 mt-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {(['all', 'biology', 'physics', 'chemistry', 'other'] as const).map((sub) => {
+              const active = subjectFilter === sub;
+              const label = sub === 'all' ? 'All Subjects' : SUBJECT_META[sub].name;
+              return (
+                <button
+                  key={sub}
+                  type="button"
+                  onClick={() => {
+                    haptics.tick();
+                    setInternalSubjectFilter(sub);
+                  }}
+                  className={`tactile-press min-h-[32px] shrink-0 rounded-full px-3.5 text-[11.5px] font-semibold transition ${
+                    active
+                      ? 'bg-gradient-to-b from-blue-500 to-blue-700 text-white shadow-sm dark:from-cyan-400 dark:to-blue-600 dark:text-[#04143B]'
+                      : 'bg-white/50 text-[#0B234A]/80 hover:bg-white/75 dark:bg-white/[0.07] dark:text-sky-100/80 dark:hover:bg-white/[0.12]'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Saved Tutors Quick Bar */}
         {allTutorSuggestions.length > 0 && (
@@ -572,8 +683,8 @@ export function ClassesSectionPanel({
                         {entry.title}
                       </h4>
                       <p className="mt-0.5 text-[11px] font-medium text-[#0B234A]/65 dark:text-sky-200/70">
-                        {entry.fixtures.length} weekly fixture{entry.fixtures.length === 1 ? '' : 's'} ·{' '}
-                        {formatDuration(weeklyEntryMins)}/wk ·{' '}
+                        {entry.fixtures.length} fixture{entry.fixtures.length === 1 ? '' : 's'} ·{' '}
+                        {formatDuration(weeklyEntryMins)} ·{' '}
                         {entry.autoBlock !== false ? 'Focus Lock On' : 'Focus Lock Off'}
                       </p>
                     </div>
@@ -606,72 +717,226 @@ export function ClassesSectionPanel({
                   </div>
                 </div>
 
-                {/* Weekly Class Time Fixtures — airy borderless tiles */}
+                {/* Class Time Fixtures — airy borderless tiles with direct per-day recurrence picker */}
                 <div className="relative z-10 mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {entry.fixtures.map((fix) => {
                     const dur = Math.max(15, getDurationMinutes(fix.startTime, fix.endTime));
+                    const cadenceLabel = describeFixtureCadence(fix, todayISO);
+                    const currentPat = fix.repeatPattern ?? 'every';
+                    const isBiweekly = currentPat === 'biweekly';
+                    const isOneOff = currentPat === 'one-off';
+                    const cadenceKey = `${entry.id}:${fix.id}`;
+                    const cadenceOpen = editingCadenceKey === cadenceKey;
+                    const anchorMon = getMondayISOForDate(fix.biweeklyAnchorISO ?? currentMondayISO);
+                    const isActiveThisWeek =
+                      ((Math.round(diffDaysISO(anchorMon, currentMondayISO) / 7) % 2) + 2) % 2 === 0;
+
                     return (
                       <div
                         key={fix.id}
-                        className="flex items-center justify-between gap-2 rounded-[22px] bg-white/55 px-3 py-2 shadow-[0_4px_12px_rgba(14,48,122,0.05)] dark:bg-white/[0.06]"
+                        className="flex flex-col gap-2 rounded-[22px] bg-white/55 px-3 py-2.5 shadow-[0_4px_12px_rgba(14,48,122,0.05)] dark:bg-white/[0.06]"
                       >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span
-                            className={`inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold uppercase ${theme.crest}`}
-                          >
-                            {fix.day}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="tabular-nums truncate text-xs font-bold text-[#07142B] dark:text-white">
-                              {formatTime12h(fix.startTime)} – {formatTime12h(fix.endTime)}
-                            </p>
-                            <p className="text-[10px] font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
-                              {formatDuration(dur)} ·{' '}
-                              {fix.mode === 'physical' ? 'Physical Class' : 'Online Live'}
-                            </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`inline-flex h-7 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold uppercase ${theme.crest}`}
+                            >
+                              {fix.day}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="tabular-nums truncate text-xs font-bold text-[#07142B] dark:text-white">
+                                {formatTime12h(fix.startTime)} – {formatTime12h(fix.endTime)}
+                              </p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
+                                <span>{formatDuration(dur)}</span>
+                                <span>·</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    haptics.tick();
+                                    setEditingCadenceKey((prev) =>
+                                      prev === cadenceKey ? null : cadenceKey,
+                                    );
+                                  }}
+                                  aria-expanded={cadenceOpen}
+                                  title={`Change repeat schedule for ${DAY_FULL_NAMES[fix.day]} only`}
+                                  className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-bold transition ${
+                                    isBiweekly
+                                      ? 'bg-cyan-500/18 text-cyan-800 hover:bg-cyan-500/28 dark:bg-cyan-400/20 dark:text-cyan-200'
+                                      : isOneOff
+                                        ? 'bg-amber-500/18 text-amber-800 hover:bg-amber-500/28 dark:bg-amber-400/20 dark:text-amber-200'
+                                        : 'bg-blue-500/12 text-blue-700 hover:bg-blue-500/22 dark:bg-sky-300/15 dark:text-sky-200'
+                                  }`}
+                                >
+                                  <span>{cadenceLabel}</span>
+                                  <ChevronDown
+                                    className={`h-2.5 w-2.5 transition-transform duration-200 ${
+                                      cadenceOpen ? 'rotate-180' : ''
+                                    }`}
+                                  />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            {fix.mode === 'physical' ? (
+                              <span
+                                title="Physical class"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/18 text-amber-700 dark:text-amber-300"
+                              >
+                                <MapPin className="h-3 w-3" />
+                              </span>
+                            ) : (
+                              <span
+                                title="Online class"
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-cyan-500/18 text-cyan-700 dark:text-cyan-300"
+                              >
+                                <Wifi className="h-3 w-3" />
+                              </span>
+                            )}
+                            {entry.fixtures.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  haptics.tap();
+                                  onPlanClassReviseLoop(entry, fix.id);
+                                }}
+                                title={`Plan Revise from ${fix.day}`}
+                                className="ios-glass-control inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-blue-700 dark:text-cyan-200"
+                              >
+                                <Sparkles className="h-2.5 w-2.5" />
+                                <span>Revise</span>
+                              </button>
+                            )}
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-1">
-                          {fix.mode === 'physical' ? (
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-amber-500/18 text-amber-700 dark:text-amber-300">
-                              <MapPin className="h-3 w-3" />
-                            </span>
-                          ) : (
-                            <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-cyan-500/18 text-cyan-700 dark:text-cyan-300">
-                              <Wifi className="h-3 w-3" />
-                            </span>
-                          )}
-                          {entry.fixtures.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                haptics.tap();
-                                onPlanClassReviseLoop(entry, fix.id);
-                              }}
-                              title={`Plan 4-Day Revise from ${fix.day}`}
-                              className="ios-glass-control inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-blue-700 dark:text-cyan-200"
-                            >
-                              <Sparkles className="h-2.5 w-2.5" />
-                              <span>Revise</span>
-                            </button>
-                          )}
-                        </div>
+                        {/* Inline Single-Day Recurrence Switcher */}
+                        <LiquidAccordion open={cadenceOpen}>
+                          <div className="space-y-2 border-t border-[#07142B]/10 pt-2 dark:border-white/10">
+                            <p className="text-[10px] font-semibold text-[#0B234A]/68 dark:text-sky-200/72">
+                              Repeat for <span className="font-bold">{DAY_FULL_NAMES[fix.day]}</span> only:
+                            </p>
+                            <div className="flex flex-wrap gap-1">
+                              {FIXTURE_CADENCE_OPTIONS.map((opt) => {
+                                const active = currentPat === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      haptics.tick();
+                                      if (opt.id === 'one-off') {
+                                        const dIso = fix.specificDateISO ?? todayISO;
+                                        handleInlineFixtureUpdate(entry, fix.id, {
+                                          repeatPattern: 'one-off',
+                                          specificDateISO: dIso,
+                                          day: getDayOfWeek(parseISODateLocal(dIso)),
+                                        });
+                                      } else {
+                                        handleInlineFixtureUpdate(entry, fix.id, {
+                                          repeatPattern: opt.id,
+                                          biweeklyAnchorISO:
+                                            opt.id === 'biweekly'
+                                              ? (fix.biweeklyAnchorISO ?? currentMondayISO)
+                                              : fix.biweeklyAnchorISO,
+                                          specificDateISO: undefined,
+                                        });
+                                      }
+                                    }}
+                                    className={`min-h-[28px] rounded-full px-2.5 text-[10px] font-bold transition ${
+                                      active
+                                        ? 'bg-gradient-to-b from-cyan-500 to-blue-600 text-white shadow-sm dark:from-cyan-400 dark:to-blue-600 dark:text-[#04143B]'
+                                        : 'bg-white/65 text-[#0B234A]/80 hover:bg-white dark:bg-white/10 dark:text-sky-100/80'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {isBiweekly && (
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <span className="text-[10px] font-semibold text-[#0B234A]/68 dark:text-sky-200/72">
+                                  Starts
+                                </span>
+                                <div className="flex items-center gap-1">
+                                  {(
+                                    [
+                                      { label: 'This Week', anchor: currentMondayISO, active: isActiveThisWeek },
+                                      { label: 'Next Week', anchor: nextMondayISO, active: !isActiveThisWeek },
+                                    ] as const
+                                  ).map((choice) => (
+                                    <button
+                                      key={choice.label}
+                                      type="button"
+                                      onClick={() => {
+                                        haptics.tick();
+                                        handleInlineFixtureUpdate(entry, fix.id, {
+                                          biweeklyAnchorISO: choice.anchor,
+                                        });
+                                      }}
+                                      className={`min-h-[26px] rounded-full px-2.5 text-[10px] font-bold transition ${
+                                        choice.active
+                                          ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                                          : 'bg-white/70 text-[#0B234A]/75 dark:bg-white/10 dark:text-sky-100/80'
+                                      }`}
+                                    >
+                                      {choice.label}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {isOneOff && (
+                              <div className="flex items-center justify-between gap-2 pt-0.5">
+                                <span className="text-[10px] font-semibold text-[#0B234A]/68 dark:text-sky-200/72">
+                                  Date
+                                </span>
+                                <input
+                                  type="date"
+                                  value={fix.specificDateISO ?? todayISO}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    if (!val) return;
+                                    handleInlineFixtureUpdate(entry, fix.id, {
+                                      specificDateISO: val,
+                                      day: getDayOfWeek(parseISODateLocal(val)),
+                                    });
+                                  }}
+                                  className="bg-transparent text-[11px] font-bold text-blue-700 outline-none dark:text-cyan-300"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </LiquidAccordion>
                       </div>
                     );
                   })}
                 </div>
 
-                {/* Embedded Weekly Revise Cadence Inside Class Card (1-4 Days, Hairline Separated) */}
+                {/* Embedded Weekly / Biweekly Revise Cadence Inside Class Card (1-4 Days, Hairline Separated) */}
                 <div className="relative z-10 mt-3.5 border-t border-white/35 pt-3 dark:border-white/10">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <RefreshCw className="h-3.5 w-3.5 text-blue-600 dark:text-cyan-300" />
                       <span className="text-xs font-bold text-[#07142B] dark:text-white">
-                        {revisePasses.length > 0 ? `${revisePasses.length}-Day` : 'Weekly'} Revise
+                        {revisePasses.length > 0 ? `${revisePasses.length}-Day` : 'Class'} Revise
                       </span>
                       <span className="text-[10.5px] font-semibold text-cyan-800 dark:text-cyan-200">
-                        · Revives Weekly
+                        ·{' '}
+                        {primaryLoopTask?.recurrencePattern === 'biweekly' ||
+                        (revisePasses.length === 0 &&
+                          entry.fixtures.every((f) => f.repeatPattern === 'biweekly'))
+                          ? 'Revives Biweekly'
+                          : primaryLoopTask?.recurrencePattern === 'none'
+                            ? 'Single Cycle'
+                            : entry.fixtures.some((f) => (f.repeatPattern ?? 'every') !== (entry.fixtures[0]?.repeatPattern ?? 'every'))
+                              ? 'Custom Per-Day Cadence'
+                              : 'Revives Weekly'}
                       </span>
                     </div>
 
@@ -873,66 +1138,114 @@ export function ClassesSectionPanel({
           </div>
 
           <div className="space-y-5">
-            {/* 1. Choose between existing classes — fluid open capsule grid (no clipped scroll-box) */}
+            {/* 1. Collapsible Class Picker */}
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px] font-bold uppercase tracking-[0.08em] text-[#0B234A]/70 dark:text-sky-200/75">
                   1. Choose Class
                 </label>
-                <div className="flex items-center gap-1 rounded-full bg-white/45 p-0.5 dark:bg-white/10">
-                  {(['all', 'biology', 'physics', 'chemistry', 'other'] as const).map((sub) => (
-                    <button
-                      key={sub}
-                      type="button"
-                      onClick={() => {
-                        haptics.tick();
-                        setPresetSubFilter(sub);
-                      }}
-                      className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
-                        presetSubFilter === sub
-                          ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
-                          : 'text-[#0B234A]/75 hover:text-[#07142B] dark:text-sky-100/80'
-                      }`}
-                    >
-                      {sub === 'all' ? 'All' : SUBJECT_META[sub].short}
-                    </button>
-                  ))}
-                </div>
+                <span className="text-[10.5px] font-medium text-[#0B234A]/55 dark:text-sky-200/60">
+                  {CLASS_PRESETS.length} available
+                </span>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap gap-2">
-                {filteredPresets.map((preset) => {
-                  const active = preset.id === selectedPresetId;
-                  const meta = SUBJECT_META[preset.subject];
-                  const subjTheme = SUBJECT_CARD_THEME[preset.subject];
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => handleSelectPreset(preset.id)}
-                      className={`tactile-press inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-left text-xs transition ${
-                        active
-                          ? 'bg-gradient-to-b from-blue-500 to-blue-700 font-bold text-white shadow-md shadow-blue-600/25 dark:from-cyan-400 dark:to-blue-600 dark:text-[#04143B]'
-                          : 'bg-white/60 text-[#07142B] shadow-sm hover:bg-white/80 dark:bg-white/[0.08] dark:text-sky-100 dark:hover:bg-white/[0.14]'
-                      }`}
-                    >
-                      <span
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          active ? 'bg-white dark:bg-[#04143B]' : subjTheme.dot
-                        }`}
-                      />
-                      <span className="truncate font-semibold">{preset.title}</span>
-                      <span
-                        className={`text-[10px] font-semibold ${
-                          active ? 'text-white/85 dark:text-[#04143B]/75' : meta.text
+              {/* Selected Class Trigger Row */}
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.tick();
+                  setClassPickerOpen((v) => !v);
+                }}
+                aria-expanded={classPickerOpen}
+                className="ios-glass-control tactile-press mt-2 flex min-h-[46px] w-full items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                      SUBJECT_CARD_THEME[selectedPreset?.subject ?? 'biology'].dot
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-extrabold text-[#07142B] dark:text-white">
+                      {selectedPreset?.title ?? customTitle}
+                    </p>
+                    <p className="text-[10.5px] font-semibold text-[#0B234A]/65 dark:text-sky-200/70">
+                      {SUBJECT_META[selectedPreset?.subject ?? 'biology'].name}
+                    </p>
+                  </div>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-blue-700 dark:text-cyan-300">
+                  <span>{classPickerOpen ? 'Hide list' : 'Change'}</span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform duration-200 ${
+                      classPickerOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </span>
+              </button>
+
+              <LiquidAccordion open={classPickerOpen} className="mt-2">
+                <div className="space-y-2 rounded-[22px] bg-white/45 p-2.5 dark:bg-white/[0.06]">
+                  <div className="flex flex-wrap items-center gap-1 rounded-full bg-white/55 p-0.5 dark:bg-white/10">
+                    {(['all', 'biology', 'physics', 'chemistry', 'other'] as const).map((sub) => (
+                      <button
+                        key={sub}
+                        type="button"
+                        onClick={() => {
+                          haptics.tick();
+                          setPresetSubFilter(sub);
+                        }}
+                        className={`flex-1 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                          presetSubFilter === sub
+                            ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                            : 'text-[#0B234A]/75 hover:text-[#07142B] dark:text-sky-100/80'
                         }`}
                       >
-                        {meta.short}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        {sub === 'all' ? 'All' : SUBJECT_META[sub].short}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="sheet-scroll max-h-52 space-y-1 overflow-y-auto pr-0.5">
+                    {filteredPresets.map((preset) => {
+                      const active = preset.id === selectedPresetId;
+                      const meta = SUBJECT_META[preset.subject];
+                      const subjTheme = SUBJECT_CARD_THEME[preset.subject];
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            handleSelectPreset(preset.id);
+                            setClassPickerOpen(false);
+                          }}
+                          className={`tactile-press flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition ${
+                            active
+                              ? 'bg-blue-600 font-bold text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                              : 'bg-white/60 text-[#07142B] hover:bg-white/85 dark:bg-white/[0.06] dark:text-sky-100 dark:hover:bg-white/[0.12]'
+                          }`}
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                active ? 'bg-white dark:bg-[#04143B]' : subjTheme.dot
+                              }`}
+                            />
+                            <span className="truncate font-semibold">{preset.title}</span>
+                          </div>
+                          <span
+                            className={`shrink-0 text-[10px] font-bold ${
+                              active ? 'text-white/85 dark:text-[#04143B]/75' : meta.text
+                            }`}
+                          >
+                            {meta.short}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </LiquidAccordion>
 
               <div className="mt-3">
                 <label className="text-[10.5px] font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
@@ -1046,7 +1359,7 @@ export function ClassesSectionPanel({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#0B234A]/65 dark:text-sky-200/70">
-                        Fixture {idx + 1} · {formatDuration(Math.max(15, getDurationMinutes(fix.startTime, fix.endTime)))}
+                        {DAY_FULL_NAMES[fix.day]} · {formatDuration(Math.max(15, getDurationMinutes(fix.startTime, fix.endTime)))}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -1097,29 +1410,139 @@ export function ClassesSectionPanel({
                       </div>
                     </div>
 
-                    {/* Smooth Pill Day Selector */}
-                    <div className="grid grid-cols-7 gap-1">
-                      {DAYS_OF_WEEK.map((d) => {
-                        const isDay = fix.day === d;
-                        return (
-                          <button
-                            key={d}
-                            type="button"
-                            onClick={() => {
-                              haptics.tick();
-                              handleUpdateFixture(fix.id, { day: d });
-                            }}
-                            className={`min-h-[32px] rounded-full text-[10.5px] font-bold transition ${
-                              isDay
-                                ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
-                                : 'bg-white/60 text-[#0B234A]/75 hover:bg-white/85 dark:bg-white/5 dark:text-sky-100/75'
-                            }`}
-                          >
-                            {d}
-                          </button>
-                        );
-                      })}
+                    {/* Schedule Cadence for THIS day only: Weekly / Biweekly / Week A / Week B / One-Off */}
+                    <div className="space-y-2">
+                      <p className="text-[10px] font-semibold text-[#0B234A]/65 dark:text-sky-200/68">
+                        Repeat for {DAY_FULL_NAMES[fix.day]} only
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {FIXTURE_CADENCE_OPTIONS.map((opt) => {
+                          const currentPat = fix.repeatPattern ?? 'every';
+                          const active = currentPat === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                haptics.tick();
+                                if (opt.id === 'one-off') {
+                                  const dIso = fix.specificDateISO ?? todayISO;
+                                  handleUpdateFixture(fix.id, {
+                                    repeatPattern: 'one-off',
+                                    specificDateISO: dIso,
+                                    day: getDayOfWeek(parseISODateLocal(dIso)),
+                                  });
+                                } else {
+                                  handleUpdateFixture(fix.id, {
+                                    repeatPattern: opt.id,
+                                    biweeklyAnchorISO:
+                                      opt.id === 'biweekly'
+                                        ? (fix.biweeklyAnchorISO ?? currentMondayISO)
+                                        : fix.biweeklyAnchorISO,
+                                    specificDateISO: undefined,
+                                  });
+                                }
+                              }}
+                              className={`min-h-[28px] rounded-full px-3 text-[10.5px] font-bold transition ${
+                                active
+                                  ? 'bg-gradient-to-b from-cyan-500 to-blue-600 text-white shadow-sm dark:from-cyan-400 dark:to-blue-600 dark:text-[#04143B]'
+                                  : 'bg-white/60 text-[#0B234A]/75 hover:bg-white/85 dark:bg-white/5 dark:text-sky-100/75'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {fix.repeatPattern === 'biweekly' && (
+                        <div className="flex items-center justify-between gap-2 rounded-full bg-white/55 px-3 py-1.5 dark:bg-white/[0.06]">
+                          <span className="text-[10.5px] font-semibold text-[#0B234A]/75 dark:text-sky-200/80">
+                            Active Week Parity
+                          </span>
+                          <div className="flex items-center gap-1">
+                            {(
+                              [
+                                { label: 'Starts This Week', anchor: currentMondayISO },
+                                { label: 'Starts Next Week', anchor: nextMondayISO },
+                              ] as const
+                            ).map((choice) => {
+                              const anchorMon = getMondayISOForDate(
+                                fix.biweeklyAnchorISO ?? currentMondayISO,
+                              );
+                              const activeParity =
+                                choice.anchor === currentMondayISO
+                                  ? ((Math.round(diffDaysISO(anchorMon, currentMondayISO) / 7) % 2) + 2) % 2 === 0
+                                  : ((Math.round(diffDaysISO(anchorMon, currentMondayISO) / 7) % 2) + 2) % 2 !== 0;
+                              return (
+                                <button
+                                  key={choice.label}
+                                  type="button"
+                                  onClick={() => {
+                                    haptics.tick();
+                                    handleUpdateFixture(fix.id, {
+                                      biweeklyAnchorISO: choice.anchor,
+                                    });
+                                  }}
+                                  className={`rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
+                                    activeParity
+                                      ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                                      : 'bg-white/70 text-[#0B234A]/75 dark:bg-white/10 dark:text-sky-100/80'
+                                  }`}
+                                >
+                                  {choice.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
                     </div>
+
+                    {/* Smooth Pill Day Selector OR Exact One-Off Date */}
+                    {fix.repeatPattern === 'one-off' ? (
+                      <div className="flex items-center justify-between gap-2 rounded-full bg-white/60 px-3.5 py-2 dark:bg-white/[0.07]">
+                        <span className="text-[11px] font-semibold text-[#07142B] dark:text-white">
+                          Exact Date ({fix.day})
+                        </span>
+                        <input
+                          type="date"
+                          value={fix.specificDateISO ?? todayISO}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            if (!val) return;
+                            handleUpdateFixture(fix.id, {
+                              specificDateISO: val,
+                              day: getDayOfWeek(parseISODateLocal(val)),
+                            });
+                          }}
+                          className="bg-transparent text-xs font-bold text-blue-700 outline-none dark:text-cyan-300"
+                        />
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-7 gap-1">
+                        {DAYS_OF_WEEK.map((d) => {
+                          const isDay = fix.day === d;
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() => {
+                                haptics.tick();
+                                handleUpdateFixture(fix.id, { day: d });
+                              }}
+                              className={`min-h-[32px] rounded-full text-[10.5px] font-bold transition ${
+                                isDay
+                                  ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                                  : 'bg-white/60 text-[#0B234A]/75 hover:bg-white/85 dark:bg-white/5 dark:text-sky-100/75'
+                              }`}
+                            >
+                              {d}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     {/* Rounded Glass Time Buttons */}
                     <div className="grid grid-cols-2 gap-2">
@@ -1163,10 +1586,10 @@ export function ClassesSectionPanel({
               <div className="flex items-center justify-between gap-2 py-2.5">
                 <div>
                   <p className="text-xs font-semibold text-[#07142B] dark:text-white">
-                    Auto-Sync to Weekly Timetable
+                    Auto-Sync to Timetable
                   </p>
                   <p className="text-[10.5px] text-[#0B234A]/65 dark:text-sky-200/70">
-                    Adds weekly class blocks for every fixture
+                    Adds weekly, biweekly, or dated blocks for every fixture
                   </p>
                 </div>
                 <LiquidSwitch
@@ -1178,10 +1601,10 @@ export function ClassesSectionPanel({
               <div className="flex items-center justify-between gap-2 py-2.5">
                 <div>
                   <p className="text-xs font-semibold text-[#07142B] dark:text-white">
-                    Plan Weekly Revise After Saving
+                    Plan Revise Cadence After Saving
                   </p>
                   <p className="text-[10.5px] text-[#0B234A]/65 dark:text-sky-200/70">
-                    Pick 1–4 recall days (+0d, +1d, +4d, +6d) that revive weekly
+                    Pick 1–4 recall days (+0d, +1d, +4d, +6d) matching class cadence
                   </p>
                 </div>
                 <LiquidSwitch
@@ -1222,6 +1645,6 @@ export function ClassesSectionPanel({
           onClose={() => setClockTarget(null)}
         />
       )}
-    </section>
+    </div>
   );
 }

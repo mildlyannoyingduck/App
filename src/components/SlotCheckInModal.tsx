@@ -15,7 +15,7 @@ import { getSlotVisualMeta } from '../data/previewData';
 import { MissedLessonItem, TimetableSlot } from '../types';
 import { formatShortDateISO } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import {
   ACADEMIC_PAYOUTS_USD,
   computeMissedSlotFineUsd,
@@ -58,6 +58,7 @@ export const SlotCheckInModal = memo(function SlotCheckInModal({
   onUsePardonScroll,
   onDismissForNow,
 }: SlotCheckInModalProps) {
+  useCurrencySync();
   const current = queue[0] ?? null;
   const [step, setStep] = useState<'ask' | 'split' | 'missed-rescue'>('ask');
   const [splitPercent, setSplitPercent] = useState<number>(50);
@@ -337,7 +338,7 @@ export const SlotCheckInModal = memo(function SlotCheckInModal({
             >
               <span className="inline-flex items-center gap-2">
                 <ScrollText className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />
-                <span>Use Fine Waiver ($0 Penalty)</span>
+                <span>Use Fine Waiver ({formatUsdCompact(0)} Penalty)</span>
               </span>
               <span className="tabular-nums rounded-full bg-emerald-500/25 px-2.5 py-0.5 text-[10.5px]">
                 {pardonScrollCharges} left

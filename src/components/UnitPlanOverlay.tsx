@@ -72,7 +72,7 @@ import {
   toggleParentChecklistItem,
   toggleSubtaskItem,
 } from '../utils/checklistUtils';
-import { formatUsdCompact, formatUsdFull } from '../utils/exchangeRate';
+import { formatUsdCompact, formatUsdFull, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
 import {
   ACADEMIC_PAYOUTS_USD,
@@ -330,6 +330,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
   onSaveAsTemplate,
   onCreateWrapUpRescueSeries,
 }: UnitPlanOverlayProps) {
+  useCurrencySync();
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [sessionCheckDrafts, setSessionCheckDrafts] = useState<Record<string, string>>({});
   const [generalDraft, setGeneralDraft] = useState('');

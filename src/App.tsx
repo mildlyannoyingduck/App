@@ -17,6 +17,7 @@ import { AutoPlanDaySheet } from './components/AutoPlanDaySheet';
 import { BottomNav } from './components/BottomNav';
 import { BounceBackSheet } from './components/BounceBackSheet';
 import { BreakTimerOverlay } from './components/BreakTimerOverlay';
+import { ClassesSectionPanel } from './components/ClassesSectionPanel';
 import { CountdownView } from './components/CountdownView';
 import { CutSessionSheet } from './components/CutSessionSheet';
 import { DayView } from './components/DayView';
@@ -41,6 +42,8 @@ import { TimeExclusionPicker } from './components/TimeExclusionPicker';
 import { TopBar } from './components/TopBar';
 import { WealthCentreOverlay } from './components/WealthCentre/WealthCentreOverlay';
 import { WeeklyFocusSuggestSheet } from './components/WeeklyFocusSuggestSheet';
+import { DEALERSHIP_VEHICLES } from './data/dealershipCatalog';
+import { LUXURY_MARKETPLACE_ITEMS } from './data/luxuryCatalog';
 import {
   buildCleanDefaultClassSlots,
   findSyllabusUnit,
@@ -65,6 +68,7 @@ import {
   FridayAnchor,
   FridayWeekMode,
   FridayWeekOverrides,
+  KavindiProfileState,
   LuxuryMarketplaceItem,
   ManagedClassEntry,
   MissedLessonItem,
@@ -87,6 +91,7 @@ import {
   UndoEntry,
   VaultArtifactId,
   VehicleCatalogItem,
+  WealthSectionId,
   WealthState,
 } from './types';
 import { AriaAction, AriaAppSnapshot } from './utils/ariaAssistantEngine';
@@ -127,6 +132,7 @@ import {
   CREST_FRAMES,
   CRYSTAL_VALUES,
   crystalsFromXp,
+  createDefaultProgressionState,
   DEFAULT_STUDIO_CONFIG,
   getLeagueSpec,
   isAbilityActive,
@@ -166,6 +172,7 @@ import {
   loadFridayAnchor,
   loadFridayOverrides,
   loadGlassTransparency,
+  loadKavindiProfile,
   loadManagedClasses,
   loadManualLockUntil,
   loadMissedLessons,
@@ -187,6 +194,7 @@ import {
   saveFridayAnchor,
   saveFridayOverrides,
   saveGlassTransparency,
+  saveKavindiProfile,
   saveManagedClasses,
   saveManualLockUntil,
   saveMissedLessons,
@@ -205,6 +213,7 @@ import {
 } from './utils/storage';
 import {
   fetchLatestUsdLkrRate,
+  formatCurrency,
   formatUsdCompact,
   formatUsdFull,
   loadCachedExchangeRate,
@@ -212,10 +221,12 @@ import {
 } from './utils/exchangeRate';
 import {
   ACADEMIC_PAYOUTS_USD,
+  applyKavindiPayrollTransaction,
   applyScheduledAssetValuations,
   computeMissedSlotFineUsd,
   computeNetWorthUsd,
   computeSlotCashPreview,
+  createDefaultKavindiProfileState,
   createInitialWealthState,
   evaluateCareerAndPayroll,
   evaluateWealthAchievements,
@@ -256,7 +267,7 @@ import {
   applyStudioAppearanceVars,
 } from './utils/transparency';
 
-const TAB_ORDER: TabId[] = ['day', 'timetable', 'planner', 'missed', 'papers'];
+const TAB_ORDER: TabId[] = ['day', 'timetable', 'planner', 'classes', 'missed', 'papers'];
 
 const PARTICLE_SEEDS = [
   { left: '6%', top: '76%', delay: '0s', dur: '9.5s', size: 7 },
@@ -381,6 +392,7 @@ export default function App() {
   const [blockerModalOpen, setBlockerModalOpen] = useState<boolean>(false);
   const [appearanceOpen, setAppearanceOpen] = useState<boolean>(false);
   const [abilitiesOpen, setAbilitiesOpen] = useState<boolean>(false);
+  const [wealthInitialSection, setWealthInitialSection] = useState<WealthSectionId>('overview');
   const [examCountdownOpen, setExamCountdownOpen] = useState<boolean>(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState<boolean>(false);
   const [goalsOpen, setGoalsOpen] = useState<boolean>(false);
@@ -422,6 +434,9 @@ export default function App() {
   const [wealth, setWealth] = useState<WealthState>(
     () => loadWealthState() ?? createInitialWealthState(),
   );
+  const [kavindiProfile, setKavindiProfile] = useState<KavindiProfileState>(
+    () => loadKavindiProfile(),
+  );
   const [fxRate, setFxRate] = useState<ExchangeRateState>(() => loadCachedExchangeRate());
   const [fxRefreshing, setFxRefreshing] = useState<boolean>(false);
   const [studio, setStudio] = useState<AppearanceStudioConfig>(() => loadStudioConfig());
@@ -455,8 +470,10 @@ export default function App() {
     tone: 'win' | 'loss' | 'promo';
   } | null>(null);
 
+  setGlobalCurrencyConfig(wealth.currencyMode, fxRate.usdToLkr, false);
+
   useEffect(() => {
-    setGlobalCurrencyConfig(wealth.currencyMode, fxRate.usdToLkr);
+    setGlobalCurrencyConfig(wealth.currencyMode, fxRate.usdToLkr, true);
   }, [wealth.currencyMode, fxRate.usdToLkr]);
 
   useEffect(() => {
@@ -679,6 +696,9 @@ export default function App() {
   progressionRef.current = progression;
   const wealthRef = useRef(wealth);
   wealthRef.current = wealth;
+  const kavindiProfileRef = useRef(kavindiProfile);
+  kavindiProfileRef.current = kavindiProfile;
+  const kavindiAutoPaidDateRef = useRef<string | null>(null);
   const fxRateRef = useRef(fxRate);
   fxRateRef.current = fxRate;
   const dailyLogsRef = useRef(dailyLogs);
@@ -956,6 +976,10 @@ export default function App() {
     saveWealthState(wealth);
   }, [wealth]);
 
+  useEffect(() => {
+    saveKavindiProfile(kavindiProfile);
+  }, [kavindiProfile]);
+
   // Keep Appearance Studio League synced seamlessly with Net Worth Wealth Tier
   useEffect(() => {
     const tierSpec = getWealthTierById(wealth.currentTierId);
@@ -1192,6 +1216,7 @@ export default function App() {
       if (resolvedProgression) setProgression(resolvedProgression);
       setWealth(resolvedWealth);
       if (d.studio) setStudio(d.studio);
+      if (d.kavindiProfile) setKavindiProfile(d.kavindiProfile);
       if (Array.isArray(d.managedClasses)) setManagedClasses(d.managedClasses);
       if (Array.isArray(d.savedTutors)) setSavedTutors(d.savedTutors);
       recurringCheckedDateRef.current = '';
@@ -1408,6 +1433,38 @@ export default function App() {
     fridayOverrides,
     progression.streakDays,
     showLeagueBanner,
+  ]);
+
+  // Automatic daily salary payout for Kavindi (strictly guarded once per date)
+  useEffect(() => {
+    if (!vaultBootReady) return;
+    if (!kavindiProfile.autoPayDaily) return;
+    if (kavindiProfile.lastPaidDateISO === liveTodayISO) return;
+    if (kavindiAutoPaidDateRef.current === liveTodayISO) return;
+    const curWealth = wealthRef.current;
+    const curKavindi = kavindiProfileRef.current;
+    if (curWealth.liquidCashUsd < curKavindi.dailySalaryUsd || curKavindi.dailySalaryUsd <= 0) {
+      return;
+    }
+    kavindiAutoPaidDateRef.current = liveTodayISO;
+    const res = applyKavindiPayrollTransaction({
+      wealth: curWealth,
+      kavindi: curKavindi,
+      amountUsd: curKavindi.dailySalaryUsd,
+      kind: 'daily_salary',
+      dateISO: liveTodayISO,
+      exchangeRateSnapshot: fxRateRef.current.usdToLkr,
+    });
+    if (res.ok) {
+      setWealth(res.nextWealth);
+      setKavindiProfile(res.nextKavindi);
+    }
+  }, [
+    vaultBootReady,
+    liveTodayISO,
+    kavindiProfile.autoPayDaily,
+    kavindiProfile.lastPaidDateISO,
+    kavindiProfile.dailySalaryUsd,
   ]);
 
   // Zenith Monday 00:00 Weekly Reserve Reset check
@@ -1696,7 +1753,7 @@ export default function App() {
         });
 
         const shiftDays = diffDaysISO(cycleStartISO, targetCycleStart);
-        let canReuseShiftedSlots = prevSessions.length === 4;
+        let canReuseShiftedSlots = prevSessions.length >= 1;
         const shiftedTargets: Array<{
           prev: TimetableSlot;
           dateISO: string;
@@ -2889,11 +2946,13 @@ export default function App() {
 
       const loopRecurrence = classSlot.specificDateISO
         ? ('none' as const)
-        : classSlot.weekPattern === 'week-a'
-          ? ('week-a' as const)
-          : classSlot.weekPattern === 'week-b'
-            ? ('week-b' as const)
-            : ('weekly' as const);
+        : classSlot.weekPattern === 'biweekly'
+          ? ('biweekly' as const)
+          : classSlot.weekPattern === 'week-a'
+            ? ('week-a' as const)
+            : classSlot.weekPattern === 'week-b'
+              ? ('week-b' as const)
+              : ('weekly' as const);
 
       const stageNames: Record<RevisionStage, string> = {
         r1: 'Fresh Spark',
@@ -3809,9 +3868,96 @@ export default function App() {
   );
 
   // Wealth Centre Currency, Assets, Upgrades & Active Powers
-  const handleChangeCurrencyMode = useCallback((mode: CurrencyDisplayMode) => {
-    setWealth((prev) => ({ ...prev, currencyMode: mode }));
+  const handleChangeCurrencyMode = useCallback(
+    (mode: CurrencyDisplayMode) => {
+      setGlobalCurrencyConfig(mode, fxRateRef.current.usdToLkr, true);
+      setWealth((prev) => ({ ...prev, currencyMode: mode }));
+      if ((mode === 'lkr' || mode === 'dual') && fxRateRef.current.usdToLkr === null) {
+        void handleRefreshFx();
+      }
+    },
+    [handleRefreshFx],
+  );
+
+  const handleUpdateKavindiSalary = useCallback((usd: number) => {
+    const clean = Math.max(25, Math.min(25_000, Math.round(usd || 25)));
+    setKavindiProfile((prev) => {
+      const next = { ...prev, dailySalaryUsd: clean };
+      kavindiProfileRef.current = next;
+      return next;
+    });
   }, []);
+
+  const handleToggleKavindiAutoPay = useCallback(() => {
+    setKavindiProfile((prev) => {
+      const next = { ...prev, autoPayDaily: !prev.autoPayDaily };
+      kavindiProfileRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handlePayKavindiSalary = useCallback((): { ok: boolean; message: string } => {
+    const curWealth = wealthRef.current;
+    const curKavindi = kavindiProfileRef.current;
+    const res = applyKavindiPayrollTransaction({
+      wealth: curWealth,
+      kavindi: curKavindi,
+      amountUsd: curKavindi.dailySalaryUsd,
+      kind: 'daily_salary',
+      dateISO: liveTodayISO,
+      exchangeRateSnapshot: fxRateRef.current.usdToLkr,
+    });
+    if (!res.ok) {
+      const msg = res.reason ?? 'Unable to process daily salary';
+      showLeagueBanner('Salary Payout Skipped', 'loss', msg);
+      return { ok: false, message: msg };
+    }
+    wealthRef.current = res.nextWealth;
+    kavindiProfileRef.current = res.nextKavindi;
+    setWealth(res.nextWealth);
+    setKavindiProfile(res.nextKavindi);
+    const msg = `Paid ${curKavindi.fullName} ${formatUsdFull(curKavindi.dailySalaryUsd)} daily salary.`;
+    showLeagueBanner(
+      `Paid ${curKavindi.fullName} ${formatUsdCompact(curKavindi.dailySalaryUsd)}`,
+      'win',
+      `Kavindi Net Worth: ${formatUsdCompact(res.nextKavindi.netWorthUsd)}`,
+    );
+    return { ok: true, message: msg };
+  }, [liveTodayISO, showLeagueBanner]);
+
+  const handleGiveKavindiBonus = useCallback(
+    (amountUsd: number): { ok: boolean; message: string } => {
+      const clean = Math.max(0, Math.round(amountUsd));
+      const curWealth = wealthRef.current;
+      const curKavindi = kavindiProfileRef.current;
+      const res = applyKavindiPayrollTransaction({
+        wealth: curWealth,
+        kavindi: curKavindi,
+        amountUsd: clean,
+        kind: 'bonus',
+        dateISO: liveTodayISO,
+        exchangeRateSnapshot: fxRateRef.current.usdToLkr,
+        note: 'Appreciation bonus from executive dashboard',
+      });
+      if (!res.ok) {
+        const msg = res.reason ?? 'Unable to send bonus';
+        showLeagueBanner('Bonus Declined', 'loss', msg);
+        return { ok: false, message: msg };
+      }
+      wealthRef.current = res.nextWealth;
+      kavindiProfileRef.current = res.nextKavindi;
+      setWealth(res.nextWealth);
+      setKavindiProfile(res.nextKavindi);
+      const msg = `Sent ${formatUsdFull(clean)} bonus to ${curKavindi.fullName}!`;
+      showLeagueBanner(
+        `Sent ${formatUsdCompact(clean)} Bonus to ${curKavindi.fullName}`,
+        'promo',
+        `Kavindi Net Worth: ${formatUsdCompact(res.nextKavindi.netWorthUsd)}`,
+      );
+      return { ok: true, message: msg };
+    },
+    [liveTodayISO, showLeagueBanner],
+  );
 
   const handlePurchaseVehicle = useCallback(
     (vehicle: VehicleCatalogItem) => {
@@ -4848,8 +4994,17 @@ export default function App() {
   const handleCloseAppearance = useCallback(() => setAppearanceOpen(false), []);
   const handleOpenAbilities = useCallback(() => {
     closeCompetingTopSheets();
+    setWealthInitialSection('overview');
     setAbilitiesOpen(true);
   }, [closeCompetingTopSheets]);
+  const handleOpenWealthSection = useCallback(
+    (section: WealthSectionId) => {
+      closeCompetingTopSheets();
+      setWealthInitialSection(section);
+      setAbilitiesOpen(true);
+    },
+    [closeCompetingTopSheets],
+  );
   const handleCloseAbilities = useCallback(() => setAbilitiesOpen(false), []);
   const handleOpenExamCountdown = useCallback(() => {
     closeCompetingTopSheets();
@@ -5306,18 +5461,35 @@ export default function App() {
     [liveTodayISO, openPlannerTask, pushUndo, showLeagueBanner],
   );
 
-  // Managed Classes & Saved Tutors handlers (Tasks -> Classes)
+  // Managed Classes & Saved Tutors handlers (Classes tab)
   const syncClassFixturesToSlots = useCallback(
     (entry: ManagedClassEntry): { entry: ManagedClassEntry; createdSlots: TimetableSlot[] } => {
       const oldLinkedSet = new Set(entry.linkedSlotIds ?? []);
       const newLinkedIds: string[] = [];
+      const fallbackMonISO = getMondayISOForDate(liveTodayISO);
       const newSlots: TimetableSlot[] = entry.fixtures.map((fix, idx) => {
         const sid = `cls-managed-${entry.id}-${fix.id}`;
         newLinkedIds.push(sid);
         const dur = Math.max(15, getDurationMinutes(fix.startTime, fix.endTime));
+        const pat = fix.repeatPattern ?? 'every';
+        const isOneOff = pat === 'one-off';
+        const resolvedDateISO = isOneOff ? (fix.specificDateISO ?? liveTodayISO) : undefined;
+        const resolvedDay = resolvedDateISO
+          ? getDayOfWeek(parseISODateLocal(resolvedDateISO))
+          : fix.day;
+        const cadenceTag =
+          pat === 'biweekly'
+            ? ' · Biweekly'
+            : pat === 'week-a'
+              ? ' · Week A'
+              : pat === 'week-b'
+                ? ' · Week B'
+                : isOneOff && resolvedDateISO
+                  ? ` · ${formatShortDateISO(resolvedDateISO)}`
+                  : '';
         return {
           id: sid,
-          day: fix.day,
+          day: resolvedDay,
           startTime: fix.startTime,
           endTime: fix.endTime,
           category: 'class',
@@ -5325,13 +5497,18 @@ export default function App() {
           subject: entry.subject,
           classPresetId: entry.classPresetId,
           title: entry.title,
-          subtitle: `${entry.tutorName} · ${fix.mode === 'physical' ? 'Physical' : 'Online'} (${idx + 1}/${entry.fixtures.length})`,
+          subtitle: `${entry.tutorName} · ${fix.mode === 'physical' ? 'Physical' : 'Online'}${cadenceTag} (${idx + 1}/${entry.fixtures.length})`,
           autoBlock: entry.autoBlock ?? true,
           mode: fix.mode,
           travelBeforeMins: fix.mode === 'physical' ? (fix.travelBeforeMins ?? 60) : 0,
           travelAfterMins: fix.mode === 'physical' ? (fix.travelAfterMins ?? 60) : 0,
           plannedDurationMins: dur,
-          weekPattern: 'every',
+          weekPattern: isOneOff ? undefined : pat,
+          biweeklyAnchorISO:
+            !isOneOff && pat === 'biweekly'
+              ? (fix.biweeklyAnchorISO ?? fallbackMonISO)
+              : undefined,
+          specificDateISO: resolvedDateISO,
         };
       });
       setSlots((prev) => [
@@ -5343,7 +5520,7 @@ export default function App() {
         createdSlots: newSlots,
       };
     },
-    [],
+    [liveTodayISO],
   );
 
   const handleAddSavedTutor = useCallback((name: string) => {
@@ -5474,6 +5651,12 @@ export default function App() {
       progression,
       isDark,
       manualLockUntil,
+      wealth,
+      kavindiProfile,
+      fxRate,
+      userTemplates,
+      glassTransparency,
+      calmBackdrop,
     }),
     [
       slots,
@@ -5490,17 +5673,48 @@ export default function App() {
       progression,
       isDark,
       manualLockUntil,
+      wealth,
+      kavindiProfile,
+      fxRate,
+      userTemplates,
+      glassTransparency,
+      calmBackdrop,
     ],
   );
 
   const handleAriaExecuteAction = useCallback(
-    (action: AriaAction): string | null => {
-      switch (action.type) {
+    (incomingAction: AriaAction): string | null => {
+      const runSingle = (action: AriaAction): string | null => {
+        switch (action.type) {
         case 'add-slot': {
           pushUndo(`Aria added ${action.slot.title}`);
           handleAddSlot(action.slot);
           showLeagueBanner(`Added ${action.slot.title}`, 'win', action.slot.specificDateISO);
           return `Added "${action.slot.title}" on ${formatShortDateISO(action.slot.specificDateISO ?? liveTodayISO)} (${formatTime12h(action.slot.startTime)}–${formatTime12h(action.slot.endTime)}).`;
+        }
+        case 'move-slot': {
+          const existing = slotsRef.current.find((s) => s.id === action.slotId);
+          if (!existing) return `Could not locate "${action.title}" to move.`;
+          pushUndo(`Moved ${existing.title}`);
+          handleUpdateSlot({
+            ...existing,
+            day: action.targetDay,
+            specificDateISO: action.targetDateISO,
+            startTime: action.startTime,
+            endTime: action.endTime,
+            plannedDurationMins: Math.max(15, getDurationMinutes(action.startTime, action.endTime)),
+            isUnscheduled: false,
+          });
+          showLeagueBanner(`Moved ${existing.title}`, 'win', formatShortDateISO(action.targetDateISO));
+          return `Moved "${existing.title}" to ${formatShortDateISO(action.targetDateISO)} (${formatTime12h(action.startTime)}–${formatTime12h(action.endTime)}).`;
+        }
+        case 'delete-single-slot': {
+          pushUndo(`Deleted ${action.label}`);
+          for (const id of action.slotIds) {
+            handleDeleteSlot(id);
+          }
+          showLeagueBanner(`Removed ${action.label}`, 'promo');
+          return `Removed "${action.label}" (tap Undo anytime if needed).`;
         }
         case 'remove-slots-range': {
           pushUndo(`Cleared ${action.rangeLabel}`);
@@ -5681,6 +5895,580 @@ export default function App() {
           handleStartManualLock(action.durationMins);
           return `Focus Lock active for ${formatDuration(action.durationMins)}.`;
         }
+        case 'unlock-phone': {
+          clearExpiredManualLock();
+          return 'Focus Lock released — your phone apps are unlocked now.';
+        }
+        case 'pay-kavindi-salary': {
+          const res = handlePayKavindiSalary();
+          return res.message;
+        }
+        case 'give-kavindi-bonus': {
+          const res = handleGiveKavindiBonus(action.amountUsd);
+          return res.message;
+        }
+        case 'set-kavindi-salary': {
+          handleUpdateKavindiSalary(action.amountUsd);
+          return `Updated ${kavindiProfileRef.current.fullName}'s daily salary to ${formatCurrency(action.amountUsd, { mode: wealthRef.current.currencyMode, rate: fxRateRef.current.usdToLkr })}/day.`;
+        }
+        case 'add-tutor': {
+          handleAddSavedTutor(action.tutorName);
+          return `Saved "${action.tutorName}" to your Saved Tutors list.`;
+        }
+        case 'delete-tutor': {
+          pushUndo(`Removed tutor ${action.tutorName}`);
+          handleDeleteSavedTutor(action.tutorName);
+          showLeagueBanner(`Removed ${action.tutorName}`, 'promo');
+          return `Removed "${action.tutorName}" from Saved Tutors (tap Undo anytime to restore).`;
+        }
+        case 'delete-all-tutors': {
+          const count = savedTutors.length;
+          if (count === 0) return 'Your Saved Tutors list is already empty.';
+          pushUndo('Cleared all saved tutors');
+          setSavedTutors([]);
+          showLeagueBanner('Cleared Saved Tutors', 'promo', `${count} removed`);
+          return `Removed all ${count} saved tutors (tap Undo anytime to restore).`;
+        }
+        case 'delete-managed-class': {
+          handleDeleteManagedClass(action.entryId, action.removeLinkedSlots);
+          showLeagueBanner(`Removed ${action.title}`, 'promo');
+          return `Deleted "${action.title}"${action.removeLinkedSlots ? ' and its timetable slots' : ' (kept timetable slots)'}. Tap Undo anytime to restore.`;
+        }
+        case 'delete-all-classes': {
+          const clsCount = managedClasses.length;
+          const allClassSlotIds = new Set(
+            slotsRef.current
+              .filter((s) =>
+                action.includeStandaloneClassSlots
+                  ? s.category === 'class'
+                  : managedClasses.some((mc) => mc.linkedSlotIds?.includes(s.id)),
+              )
+              .map((s) => s.id),
+          );
+          if (clsCount === 0 && allClassSlotIds.size === 0) {
+            return 'There are no classes left to delete.';
+          }
+          pushUndo('Deleted all classes');
+          setManagedClasses([]);
+          setSlots((prev) =>
+            prev.filter(
+              (s) =>
+                !allClassSlotIds.has(s.id) &&
+                !(s.sourceClassSlotId && allClassSlotIds.has(s.sourceClassSlotId)),
+            ),
+          );
+          setTasks((prev) =>
+            prev.filter(
+              (t) =>
+                !(
+                  t.kind === 'revision-loop' &&
+                  t.sourceClassSlotId &&
+                  allClassSlotIds.has(t.sourceClassSlotId)
+                ),
+            ),
+          );
+          showLeagueBanner('Deleted all classes', 'promo', `${allClassSlotIds.size} slots cleared`);
+          return `Deleted ${clsCount} saved class${clsCount === 1 ? '' : 'es'} and ${allClassSlotIds.size} timetable class slot${allClassSlotIds.size === 1 ? '' : 's'} (tap Undo anytime to restore).`;
+        }
+        case 'delete-class-fixture': {
+          const entry = managedClasses.find((c) => c.id === action.entryId);
+          if (!entry) return `Could not find "${action.label}" to remove.`;
+          const remaining = entry.fixtures.filter((f) => f.id !== action.fixtureId);
+          const orphanedSlotId = `cls-managed-${entry.id}-${action.fixtureId}`;
+          if (remaining.length === 0) {
+            handleDeleteManagedClass(entry.id, true);
+            showLeagueBanner(`Removed ${entry.title}`, 'promo');
+            return `Removed the last day fixture, so "${entry.title}" was deleted completely (tap Undo to restore).`;
+          }
+          handleUpdateManagedClass({ ...entry, fixtures: remaining }, true, false);
+          setSlots((prev) =>
+            prev.filter(
+              (s) => s.id !== orphanedSlotId && s.sourceClassSlotId !== orphanedSlotId,
+            ),
+          );
+          setTasks((prev) =>
+            prev.filter(
+              (t) => !(t.kind === 'revision-loop' && t.sourceClassSlotId === orphanedSlotId),
+            ),
+          );
+          showLeagueBanner(`Removed ${action.label}`, 'promo');
+          return `Removed ${action.label} from "${entry.title}" and updated the timetable (tap Undo anytime to restore).`;
+        }
+        case 'update-class-fixture-cadence': {
+          const entry = managedClasses.find((c) => c.id === action.entryId);
+          if (!entry) return `Could not find "${action.label}" to update.`;
+          const nextFixtures = entry.fixtures.map((f) => {
+            if (f.id !== action.fixtureId) return f;
+            const isOneOff = action.repeatPattern === 'one-off';
+            const nextDate = isOneOff ? (action.specificDateISO ?? liveTodayISO) : undefined;
+            const nextDay = nextDate ? getDayOfWeek(parseISODateLocal(nextDate)) : f.day;
+            return {
+              ...f,
+              day: nextDay,
+              repeatPattern: action.repeatPattern,
+              biweeklyAnchorISO:
+                action.repeatPattern === 'biweekly'
+                  ? (action.biweeklyAnchorISO ?? getMondayISOForDate(liveTodayISO))
+                  : undefined,
+              specificDateISO: nextDate,
+            };
+          });
+          handleUpdateManagedClass({ ...entry, fixtures: nextFixtures }, true, false);
+          return `Updated ${action.label} and synced it to your timetable.`;
+        }
+        case 'delete-all-class-slots': {
+          const classSlotIds = new Set(
+            slotsRef.current.filter((s) => s.category === 'class').map((s) => s.id),
+          );
+          if (classSlotIds.size === 0) return 'No class slots exist on your timetable right now.';
+          pushUndo('Cleared all timetable class slots');
+          setSlots((prev) =>
+            prev.filter(
+              (s) =>
+                !classSlotIds.has(s.id) &&
+                !(s.sourceClassSlotId && classSlotIds.has(s.sourceClassSlotId)),
+            ),
+          );
+          setTasks((prev) =>
+            prev.filter(
+              (t) =>
+                !(
+                  t.kind === 'revision-loop' &&
+                  t.sourceClassSlotId &&
+                  classSlotIds.has(t.sourceClassSlotId)
+                ),
+            ),
+          );
+          showLeagueBanner('Cleared timetable classes', 'promo', `${classSlotIds.size} slots`);
+          return `Removed ${classSlotIds.size} timetable class slot${classSlotIds.size === 1 ? '' : 's'} (tap Undo anytime to restore).`;
+        }
+        case 'skip-slot-date': {
+          pushUndo(`Skipped ${action.label}`);
+          handleSkipSlotForDate(action.slotId, action.dateISO);
+          showLeagueBanner(`Skipped ${formatShortDateISO(action.dateISO)}`, 'promo', action.label);
+          return `Skipped "${action.label}" on ${formatShortDateISO(action.dateISO)} only — other weeks stay intact.`;
+        }
+        case 'delete-task': {
+          pushUndo(`Deleted ${action.title}`);
+          handleDeleteTask(action.taskId);
+          showLeagueBanner(`Deleted ${action.title}`, 'promo');
+          return `Deleted study series "${action.title}" and its linked slots (tap Undo anytime to restore).`;
+        }
+        case 'complete-task': {
+          const target = tasksRef.current.find((t) => t.id === action.taskId);
+          if (!target) return `Could not find "${action.title}".`;
+          if (target.status === 'completed') return `"${action.title}" is already marked complete.`;
+          pushUndo(`Completed ${action.title}`);
+          handleToggleTaskComplete(action.taskId);
+          showLeagueBanner(`Completed ${action.title}`, 'win');
+          return `Marked "${action.title}" as completed!`;
+        }
+        case 'delete-all-tasks': {
+          const count = tasksRef.current.length;
+          if (count === 0) return 'You have no study series or tasks to delete.';
+          pushUndo('Deleted all study tasks');
+          setTasks([]);
+          setSlots((prev) => prev.filter((s) => !s.linkedTaskId));
+          setPapers((prev) =>
+            prev.map((p) => (p.linkedReviewTaskId ? { ...p, linkedReviewTaskId: undefined } : p)),
+          );
+          showLeagueBanner('Cleared all study series', 'promo', `${count} removed`);
+          return `Deleted all ${count} study series/tasks and their linked slots (tap Undo anytime to restore).`;
+        }
+        case 'delete-missed': {
+          pushUndo(`Removed ${action.title}`);
+          handleDeleteMissed(action.itemId);
+          showLeagueBanner(`Removed ${action.title}`, 'promo');
+          return `Removed "${action.title}" from Missed Lessons (tap Undo anytime to restore).`;
+        }
+        case 'toggle-missed-covered': {
+          const target = missedItemsRef.current.find((m) => m.id === action.itemId);
+          if (!target) return `Could not find "${action.title}" in Missed Lessons.`;
+          const wantStatus = action.covered ? 'covered' : 'active';
+          if (target.status !== wantStatus) {
+            pushUndo(`${action.covered ? 'Covered' : 'Reopened'} ${action.title}`);
+            handleToggleMissedCovered(action.itemId);
+          }
+          return `"${action.title}" marked ${action.covered ? 'Caught Up' : 'Active'}.`;
+        }
+        case 'clear-all-missed': {
+          const count = missedItemsRef.current.length;
+          if (count === 0) return 'Your Missed Lessons list is already empty.';
+          pushUndo('Cleared all missed lessons');
+          setMissedItems([]);
+          setSlots((prev) => prev.filter((s) => !s.linkedMissedId));
+          showLeagueBanner('Cleared Missed Lessons', 'promo', `${count} removed`);
+          return `Cleared all ${count} missed lesson${count === 1 ? '' : 's'} (tap Undo anytime to restore).`;
+        }
+        case 'delete-paper': {
+          pushUndo(`Deleted ${action.title}`);
+          handleDeletePaper(action.paperId);
+          showLeagueBanner(`Deleted ${action.title}`, 'promo');
+          return `Deleted past paper "${action.title}" (tap Undo anytime to restore).`;
+        }
+        case 'clear-all-papers': {
+          const count = papers.length;
+          if (count === 0) return 'You have no logged past papers to delete.';
+          pushUndo('Cleared all past papers');
+          setPapers([]);
+          setTasks((prev) =>
+            prev.map((t) => (t.linkedPaperId ? { ...t, linkedPaperId: undefined } : t)),
+          );
+          showLeagueBanner('Cleared past papers', 'promo', `${count} removed`);
+          return `Cleared all ${count} logged past paper${count === 1 ? '' : 's'} (tap Undo anytime to restore).`;
+        }
+        case 'delete-goal': {
+          pushUndo(`Deleted goal ${action.title}`);
+          handleDeleteGoal(action.goalId);
+          showLeagueBanner(`Deleted ${action.title}`, 'promo');
+          return `Deleted goal "${action.title}" (tap Undo anytime to restore).`;
+        }
+        case 'clear-all-goals': {
+          const count = goals.length;
+          if (count === 0) return 'You have no study goals to clear.';
+          pushUndo('Cleared all study goals');
+          setGoals([]);
+          showLeagueBanner('Cleared study goals', 'promo', `${count} removed`);
+          return `Cleared all ${count} study goal${count === 1 ? '' : 's'} (tap Undo anytime to restore).`;
+        }
+        case 'toggle-slot-complete': {
+          const wasCompleted = (dailyLogsRef.current[action.dateISO]?.completedSlotIds ?? []).includes(
+            action.slotId,
+          );
+          handleToggleSlotComplete(action.dateISO, action.slotId);
+          return `${wasCompleted ? 'Unmarked' : 'Marked'} "${action.title}" on ${formatShortDateISO(action.dateISO)} as ${wasCompleted ? 'not done' : 'done'}.`;
+        }
+        case 'set-currency-mode': {
+          handleChangeCurrencyMode(action.mode);
+          const label =
+            action.mode === 'dual' ? 'USD + LKR (Dual)' : action.mode.toUpperCase();
+          showLeagueBanner(`Currency: ${label}`, 'win');
+          return `Switched global currency display to ${label}.`;
+        }
+        case 'set-kavindi-autopay': {
+          setKavindiProfile((prev) => {
+            const next = { ...prev, autoPayDaily: action.enabled };
+            kavindiProfileRef.current = next;
+            return next;
+          });
+          showLeagueBanner(
+            `Auto-Pay ${action.enabled ? 'Enabled' : 'Paused'}`,
+            action.enabled ? 'win' : 'promo',
+            kavindiProfileRef.current.fullName,
+          );
+          return `${action.enabled ? 'Enabled' : 'Paused'} daily auto-pay for ${kavindiProfileRef.current.fullName}.`;
+        }
+        case 'set-friday-mode': {
+          pushUndo(`Set ${action.label}`);
+          handleChangeFridayModeForWeek(action.weekMondayISO, action.mode);
+          showLeagueBanner(action.label, 'win');
+          return `Updated ${action.label}.`;
+        }
+        case 'adjust-liquid-cash': {
+          pushUndo(action.note);
+          const nextCash = Math.max(
+            0,
+            Math.round(wealthRef.current.liquidCashUsd + action.deltaUsd),
+          );
+          const nextWealth = { ...wealthRef.current, liquidCashUsd: nextCash };
+          wealthRef.current = nextWealth;
+          setWealth(nextWealth);
+          const formattedDelta = formatCurrency(Math.abs(action.deltaUsd), {
+            mode: nextWealth.currencyMode,
+            rate: fxRateRef.current.usdToLkr,
+          });
+          const formattedTotal = formatCurrency(nextCash, {
+            mode: nextWealth.currencyMode,
+            rate: fxRateRef.current.usdToLkr,
+          });
+          showLeagueBanner(
+            `${action.deltaUsd >= 0 ? '+' : '-'}${formattedDelta} Liquid Cash`,
+            action.deltaUsd >= 0 ? 'win' : 'promo',
+          );
+          return `${action.deltaUsd >= 0 ? 'Added' : 'Subtracted'} ${formattedDelta}. Liquid cash is now ${formattedTotal}.`;
+        }
+        case 'clear-all-study-data': {
+          pushUndo('Clean-slate study wipe');
+          setManagedClasses([]);
+          setSlots([]);
+          setTasks([]);
+          setMissedItems([]);
+          showLeagueBanner('Clean slate ready', 'promo', 'Classes, slots & tasks cleared');
+          return 'Wiped all classes, timetable slots, study series, and missed lessons. Your Wealth Hub, Saved Tutors, and Undo history are safe.';
+        }
+        case 'batch-actions': {
+          const results: string[] = [];
+          for (const sub of action.actions) {
+            const msg = runSingle(sub);
+            if (msg) results.push(msg);
+          }
+          showLeagueBanner(`Executed ${action.actions.length} actions`, 'win');
+          return results.length > 0
+            ? `Completed ${action.actions.length} actions:\n${results.map((r, i) => `${i + 1}. ${r}`).join('\n')}`
+            : `Executed ${action.actions.length} actions.`;
+        }
+        case 'create-managed-class': {
+          handleAddManagedClass(action.entry, action.syncToTimetable, false);
+          if (action.autoReviseLoop) {
+            const firstFix = action.entry.fixtures[0];
+            if (firstFix) {
+              const targetSlot: TimetableSlot = {
+                id: `cls-managed-${action.entry.id}-${firstFix.id}`,
+                day: firstFix.day,
+                startTime: firstFix.startTime,
+                endTime: firstFix.endTime,
+                category: 'class',
+                sessionKind: 'live',
+                subject: action.entry.subject,
+                classPresetId: action.entry.classPresetId,
+                title: action.entry.title,
+                subtitle: `${action.entry.tutorName} · ${firstFix.mode === 'physical' ? 'Physical' : 'Online'}`,
+                autoBlock: true,
+                mode: firstFix.mode,
+                travelBeforeMins: firstFix.mode === 'physical' ? (firstFix.travelBeforeMins ?? 60) : 0,
+                travelAfterMins: firstFix.mode === 'physical' ? (firstFix.travelAfterMins ?? 60) : 0,
+                plannedDurationMins: Math.max(
+                  15,
+                  getDurationMinutes(firstFix.startTime, firstFix.endTime),
+                ),
+                weekPattern: firstFix.repeatPattern === 'one-off' ? undefined : firstFix.repeatPattern,
+                biweeklyAnchorISO: firstFix.biweeklyAnchorISO,
+                specificDateISO: firstFix.specificDateISO,
+              };
+              const sugs = suggestRecallCadence({
+                classSlot: targetSlot,
+                allSlots: [...slotsRef.current, targetSlot],
+                autoBlockDefault: true,
+                fridayAnchor,
+                fridayOverrides,
+                referenceDateISO: liveTodayISO,
+              });
+              handleApproveReviseLoop(targetSlot, sugs);
+            }
+          }
+          return `Created class "${action.entry.title}"${action.syncToTimetable ? ' and synced it to your timetable' : ''}${action.autoReviseLoop ? ' with a 4-day weekly revise loop' : ''}.`;
+        }
+        case 'update-managed-class': {
+          handleUpdateManagedClass(action.entry, action.syncToTimetable, false);
+          return `Updated class "${action.entry.title}" and synced changes to your timetable.`;
+        }
+        case 'generate-revise-loop': {
+          const classSlot = slotsRef.current.find((s) => s.id === action.classSlotId);
+          if (!classSlot) return `Could not locate class "${action.title}" on your timetable.`;
+          pushUndo(`Planned revise loop for ${classSlot.title}`);
+          const sugs = suggestRecallCadence({
+            classSlot,
+            allSlots: slotsRef.current,
+            autoBlockDefault: true,
+            fridayAnchor,
+            fridayOverrides,
+            referenceDateISO: liveTodayISO,
+          });
+          const keys = (['r1', 'r2', 'r3', 'r4'] as const).slice(
+            0,
+            Math.max(1, Math.min(4, action.days ?? 4)),
+          );
+          const subset: Partial<Record<'r1' | 'r2' | 'r3' | 'r4', SlotSuggestion>> = {};
+          for (const k of keys) subset[k] = sugs[k];
+          handleApproveReviseLoop(classSlot, subset);
+          showLeagueBanner(`Planned ${keys.length}-day revise loop`, 'win', classSlot.title);
+          return `Scheduled ${keys.length} weekly revise sessions for "${classSlot.title}" in your best open gaps.`;
+        }
+        case 'edit-slot': {
+          const existing = slotsRef.current.find((s) => s.id === action.slotId);
+          if (!existing) return `Could not locate "${action.label}" to edit.`;
+          pushUndo(`Edited ${existing.title}`);
+          handleUpdateSlot({ ...existing, ...action.patch });
+          showLeagueBanner(`Updated ${existing.title}`, 'win');
+          return `Updated "${existing.title}" (tap Undo anytime to restore).`;
+        }
+        case 'move-slot-one-week': {
+          const existing = slotsRef.current.find((s) => s.id === action.slotId);
+          if (!existing) return `Could not locate "${action.label}".`;
+          pushUndo(`Moved ${existing.title} (this week)`);
+          handleMoveRecurringSlotOneWeekOnly(
+            existing,
+            action.sourceDateISO,
+            getDayOfWeek(parseISODateLocal(action.targetDateISO)),
+            action.targetDateISO,
+            action.startTime,
+            action.endTime,
+          );
+          showLeagueBanner(`Moved ${existing.title}`, 'win', 'This week only');
+          return `Moved "${existing.title}" for this week only to ${formatShortDateISO(action.targetDateISO)} (${formatTime12h(action.startTime)}–${formatTime12h(action.endTime)}).`;
+        }
+        case 'restore-skipped-date': {
+          pushUndo(`Restored ${action.label}`);
+          handleRestoreSkippedSlotForDate(action.slotId, action.dateISO);
+          showLeagueBanner(`Restored ${formatShortDateISO(action.dateISO)}`, 'win', action.label);
+          return `Restored "${action.label}" on ${formatShortDateISO(action.dateISO)}.`;
+        }
+        case 'start-focus-session': {
+          const slot = slotsRef.current.find((s) => s.id === action.slotId);
+          if (!slot) return `Could not find "${action.label}" to start focus.`;
+          setAriaOpen(false);
+          handleStartFocusSession(slot);
+          return null;
+        }
+        case 'restore-default-classes': {
+          pushUndo('Restored default classes');
+          handleResetCleanSchedule();
+          showLeagueBanner('Default classes restored', 'win');
+          return 'Restored the original default class schedule (tap Undo anytime to revert).';
+        }
+        case 'run-auto-plan-day': {
+          setAriaOpen(false);
+          handleOpenAutoPlanDay();
+          return null;
+        }
+        case 'delete-template': {
+          pushUndo(`Deleted template ${action.title}`);
+          handleDeleteUserTemplate(action.templateId);
+          showLeagueBanner(`Deleted ${action.title}`, 'promo');
+          return `Deleted series template "${action.title}".`;
+        }
+        case 'edit-paper': {
+          const existing = papers.find((p) => p.id === action.paperId);
+          if (!existing) return `Could not find paper "${action.label}".`;
+          pushUndo(`Updated ${existing.paperName}`);
+          handleUpdatePaper({ ...existing, ...action.patch });
+          showLeagueBanner(`Updated ${existing.paperName}`, 'win');
+          return `Updated "${existing.paperName}" score to ${action.patch.combinedPercent ?? existing.combinedPercent}%.`;
+        }
+        case 'adjust-goal-manual': {
+          pushUndo(`Adjusted goal ${action.title}`);
+          handleAdjustManualGoal(action.goalId, action.delta);
+          return `Adjusted "${action.title}" progress by ${action.delta >= 0 ? '+' : ''}${action.delta}.`;
+        }
+        case 'clear-daily-logs': {
+          pushUndo(`Cleared ${action.scope} logs`);
+          if (action.scope === 'all') {
+            setDailyLogs({});
+          } else if (action.scope === 'today') {
+            const target = action.dateISO ?? liveTodayISO;
+            setDailyLogs((prev) => {
+              const next = { ...prev };
+              delete next[target];
+              return next;
+            });
+          } else {
+            const monISO = getMondayISOForDate(action.dateISO ?? liveTodayISO);
+            setDailyLogs((prev) => {
+              const next = { ...prev };
+              for (let i = 0; i < 7; i++) {
+                delete next[addDaysISO(monISO, i)];
+              }
+              return next;
+            });
+          }
+          showLeagueBanner(`Cleared ${action.scope} logs`, 'promo');
+          return `Cleared ${action.scope === 'all' ? 'all daily completion logs' : action.scope === 'week' ? "this week's completion logs" : "today's completion log"} (tap Undo anytime).`;
+        }
+        case 'transfer-to-reserve': {
+          pushUndo(`Transferred to Reserve`);
+          handleTransferToReserve(action.amountUsd);
+          return `Transferred ${formatCurrency(action.amountUsd, { mode: wealthRef.current.currencyMode, rate: fxRateRef.current.usdToLkr })} into your Sovereign Reserve.`;
+        }
+        case 'refresh-fx': {
+          void handleRefreshFx();
+          return 'Refreshing the live USD / LKR exchange rate now — all prices will update automatically.';
+        }
+        case 'buy-asset': {
+          if (action.kind === 'vehicle') {
+            const v = DEALERSHIP_VEHICLES.find((x) => x.id === action.catalogId);
+            if (!v) return `Could not find vehicle "${action.label}".`;
+            handlePurchaseVehicle(v);
+            return `Processed purchase for ${v.year} ${v.brand} ${v.model}.`;
+          }
+          const l = LUXURY_MARKETPLACE_ITEMS.find((x) => x.id === action.catalogId);
+          if (!l) return `Could not find item "${action.label}".`;
+          handlePurchaseLuxury(l);
+          return `Processed purchase for ${l.name}.`;
+        }
+        case 'sell-asset': {
+          handleSellAsset(action.instanceId);
+          return `Sold "${action.label}" and deposited proceeds into Liquid Cash.`;
+        }
+        case 'toggle-wishlist': {
+          handleToggleWishlist(action.catalogId);
+          return `Updated wishlist for "${action.label}".`;
+        }
+        case 'set-featured-asset': {
+          handleSetFeaturedAsset(action.instanceId);
+          return `Set "${action.label}" as your featured portfolio asset.`;
+        }
+        case 'unlock-ability': {
+          handleUnlockAbility(action.abilityId);
+          return `Processed unlock for "${action.label}".`;
+        }
+        case 'buy-ability-charge': {
+          handleBuyCharge(action.abilityId);
+          return `Processed +1 charge for "${action.label}".`;
+        }
+        case 'activate-focus-rush': {
+          handleActivateFocusRush(60);
+          return 'Activated 2× Overtime Mode (60m Focus Rush & Lock).';
+        }
+        case 'use-scholar-hourglass': {
+          handleUseScholarHourglass();
+          return 'Activated Executive Overtime Pass (90m 2× income & Lock).';
+        }
+        case 'buy-cosmetic': {
+          if (action.kind === 'artifact') handleBuyVaultArtifact(action.id as VaultArtifactId);
+          if (action.kind === 'ring') handleBuyRingSkin(action.id as RingSkinId);
+          if (action.kind === 'crest') handleBuyCrestFrame(action.id as CrestFrameId);
+          if (action.kind === 'gear')
+            handleBuyTacticalGear(action.id as 'pardon_scroll' | 'scholar_hourglass');
+          return `Processed "${action.label}".`;
+        }
+        case 'equip-cosmetic': {
+          if (action.kind === 'artifact')
+            handleEquipVaultArtifact(action.id as VaultArtifactId | null);
+          if (action.kind === 'ring' && action.id) handleEquipRingSkin(action.id as RingSkinId);
+          if (action.kind === 'crest' && action.id)
+            handleEquipCrestFrame(action.id as CrestFrameId);
+          return `Equipped "${action.label}".`;
+        }
+        case 'adjust-xp-crystals': {
+          pushUndo(action.note);
+          setProgression((prev) => ({
+            ...prev,
+            xp: Math.max(0, prev.xp + action.xpDelta),
+            crystals: Math.max(0, prev.crystals + action.crystalsDelta),
+          }));
+          showLeagueBanner(action.note, 'win');
+          return `Updated ${action.xpDelta !== 0 ? `XP (${action.xpDelta >= 0 ? '+' : ''}${action.xpDelta})` : ''}${action.crystalsDelta !== 0 ? `Crystals (${action.crystalsDelta >= 0 ? '+' : ''}${action.crystalsDelta})` : ''}.`;
+        }
+        case 'set-calm-backdrop': {
+          setCalmBackdrop(action.enabled);
+          return `Turned Calm Backdrop ${action.enabled ? 'ON' : 'OFF'}.`;
+        }
+        case 'set-glass-transparency': {
+          handleChangeTransparency(action.value);
+          return `Set glass transparency to ${action.value}%.`;
+        }
+        case 'factory-reset-all': {
+          pushUndo('Full Factory Reset');
+          setManagedClasses([]);
+          setSlots([]);
+          setTasks([]);
+          setMissedItems([]);
+          setPapers([]);
+          setGoals([]);
+          setDailyLogs({});
+          setSavedTutors([]);
+          setUnitCoveredMap({});
+          setUserTemplates([]);
+          const freshWealth = createInitialWealthState(liveTodayISO);
+          wealthRef.current = freshWealth;
+          setWealth(freshWealth);
+          const freshKavindi = createDefaultKavindiProfileState(liveTodayISO);
+          kavindiProfileRef.current = freshKavindi;
+          setKavindiProfile(freshKavindi);
+          setProgression(createDefaultProgressionState());
+          showLeagueBanner('Factory Reset Complete', 'promo', 'Tap Undo to restore');
+          return 'Performed a full factory reset across study data, classes, papers, goals, logs, tutors, wealth, and Kavindi payroll. Tap Undo anytime to revert.';
+        }
         case 'navigate': {
           setAriaOpen(false);
           if (action.tab) handleSelectTab(action.tab);
@@ -5692,6 +6480,10 @@ export default function App() {
           if (action.overlay === 'leaderboard') handleOpenLeaderboard();
           if (action.overlay === 'appearance') handleOpenAppearance();
           if (action.overlay === 'weekly-focus') handleOpenWeeklyFocusSuggest();
+          if (action.overlay === 'wealth') handleOpenWealthSection('overview');
+          if (action.overlay === 'forbes') handleOpenWealthSection('forbes');
+          if (action.overlay === 'abilities') handleOpenAbilities();
+          if (action.overlay === 'permissions') handleOpenPermissions();
           return null;
         }
         case 'set-theme': {
@@ -5727,34 +6519,91 @@ export default function App() {
         }
         default:
           return null;
-      }
+        }
+      };
+      return runSingle(incomingAction);
     },
     [
+      clearExpiredManualLock,
       fridayAnchor,
       fridayOverrides,
+      goals.length,
+      handleActivateFocusRush,
       handleAddGoal,
+      handleAddManagedClass,
       handleAddMissed,
       handleAddPaper,
+      handleAddSavedTutor,
       handleAddSlot,
       handleAddTask,
+      handleAdjustManualGoal,
+      handleApproveReviseLoop,
       handleApproveSuggestedSlotsBatch,
+      handleBuyCharge,
+      handleBuyCrestFrame,
+      handleBuyRingSkin,
+      handleBuyTacticalGear,
+      handleBuyVaultArtifact,
+      handleChangeCurrencyMode,
+      handleChangeFridayModeForWeek,
+      handleChangeTransparency,
+      handleDeleteGoal,
+      handleDeleteManagedClass,
+      handleDeleteMissed,
+      handleDeletePaper,
+      handleDeleteSavedTutor,
+      handleDeleteSlot,
+      handleDeleteTask,
+      handleDeleteUserTemplate,
+      handleEquipCrestFrame,
+      handleEquipRingSkin,
+      handleEquipVaultArtifact,
       handleExportBackupJson,
+      handleGiveKavindiBonus,
+      handleMoveRecurringSlotOneWeekOnly,
+      handleOpenAbilities,
       handleOpenAppearance,
       handleOpenAutoPlanDay,
       handleOpenBlocker,
       handleOpenExamCountdown,
       handleOpenGoals,
       handleOpenLeaderboard,
+      handleOpenPermissions,
+      handleOpenWealthSection,
       handleOpenWeeklyFocusSuggest,
+      handlePayKavindiSalary,
+      handlePurchaseLuxury,
+      handlePurchaseVehicle,
+      handleRefreshFx,
+      handleResetCleanSchedule,
+      handleRestoreSkippedSlotForDate,
       handleRunSmartGapFiller,
       handleSelectTab,
+      handleSellAsset,
+      handleSetFeaturedAsset,
+      handleSkipSlotForDate,
+      handleStartFocusSession,
       handleStartManualLock,
+      handleToggleMissedCovered,
+      handleToggleSlotComplete,
+      handleToggleTaskComplete,
       handleToggleUnitCovered,
+      handleToggleWishlist,
+      handleTransferToReserve,
       handleUndo,
+      handleUnlockAbility,
       handleUnscheduleSlots,
+      handleUpdateKavindiSalary,
+      handleUpdateManagedClass,
+      handleUpdatePaper,
+      handleUpdateSlot,
+      handleUseScholarHourglass,
       liveTodayISO,
+      managedClasses,
       openPlannerTask,
+      papers,
       pushUndo,
+      savedTutors.length,
       showLeagueBanner,
       undoStack.length,
     ],
@@ -6193,13 +7042,23 @@ export default function App() {
               onPushUndo={pushUndo}
               onStartFocusSession={handleStartFocusSession}
               onCreateWrapUpRescueSeries={handleCreateWrapUpRescueSeries}
+            />
+          )}
+
+          {activeTab === 'classes' && (
+            <ClassesSectionPanel
               managedClasses={managedClasses}
               savedTutors={savedTutors}
+              slots={slots}
+              tasks={tasks}
+              dailyLogs={dailyLogs}
               onAddManagedClass={handleAddManagedClass}
               onUpdateManagedClass={handleUpdateManagedClass}
               onDeleteManagedClass={handleDeleteManagedClass}
               onSyncClassFixtures={handleSyncClassFixtures}
               onPlanClassReviseLoop={handlePlanClassReviseLoop}
+              onToggleReviseSlotComplete={handleToggleLinkedSlotComplete}
+              onOpenReviseSeriesTask={openPlannerTask}
               onAddSavedTutor={handleAddSavedTutor}
               onDeleteSavedTutor={handleDeleteSavedTutor}
             />
@@ -6364,6 +7223,11 @@ export default function App() {
               onBuyCrestFrame={handleBuyCrestFrame}
               onEquipCrestFrame={handleEquipCrestFrame}
               onOpenAppearance={handleOpenAppearance}
+              initialSection={wealthInitialSection}
+              kavindiProfile={kavindiProfile}
+              todayISO={liveTodayISO}
+              onUpdateKavindiSalary={handleUpdateKavindiSalary}
+              onPayKavindiSalary={handlePayKavindiSalary}
             />
           </ViewErrorBoundary>
         )}
@@ -6661,6 +7525,14 @@ export default function App() {
           onClose={() => setAriaOpen(false)}
           snapshot={ariaSnapshot}
           onExecuteAction={handleAriaExecuteAction}
+          kavindiProfile={kavindiProfile}
+          wealth={wealth}
+          fxRate={fxRate}
+          todayISO={liveTodayISO}
+          onUpdateKavindiSalary={handleUpdateKavindiSalary}
+          onToggleKavindiAutoPay={handleToggleKavindiAutoPay}
+          onPayKavindiSalary={handlePayKavindiSalary}
+          onGiveKavindiBonus={handleGiveKavindiBonus}
           hideLauncher={
             isTimetableDragging ||
             Boolean(liveFocusSlotId) ||

@@ -2,6 +2,7 @@ export type TabId =
   | 'dashboard'
   | 'timetable'
   | 'planner'
+  | 'classes'
   | 'missed'
   | 'day'
   | 'papers'
@@ -31,7 +32,7 @@ export interface TimeExclusionWindow {
 
 export type TaskImportance = 'low' | 'medium' | 'high' | 'urgent';
 
-export type WeekPattern = 'every' | 'week-a' | 'week-b';
+export type WeekPattern = 'every' | 'biweekly' | 'week-a' | 'week-b';
 
 export type FridayWeekMode = 'bio-week' | 'chem-only-week';
 
@@ -157,6 +158,7 @@ export interface TimetableSlot {
   importance?: TaskImportance;
   deadlineISO?: string;
   weekPattern?: WeekPattern;
+  biweeklyAnchorISO?: string; // Reference Monday/date YYYY-MM-DD when weekPattern === 'biweekly'
   specificDateISO?: string; // One-off YYYY-MM-DD date; when omitted slot repeats weekly
   skippedDates?: string[];  // YYYY-MM-DD dates where a recurring slot is cancelled for that week only
   expiresAtISO?: string;
@@ -517,6 +519,7 @@ export type CareerRankId =
 
 export type WealthSectionId =
   | 'overview'
+  | 'forbes'
   | 'career'
   | 'banking'
   | 'dealership'
@@ -529,6 +532,7 @@ export type WealthTransactionCategory =
   | 'study_earning'
   | 'academic_bonus'
   | 'salary_payroll'
+  | 'assistant_payroll'
   | 'dividend_yield'
   | 'asset_purchase'
   | 'asset_sale'
@@ -731,6 +735,9 @@ export interface ClassFixture {
   mode: ClassMode;
   travelBeforeMins?: number;
   travelAfterMins?: number;
+  repeatPattern?: WeekPattern | 'one-off';
+  biweeklyAnchorISO?: string;
+  specificDateISO?: string;
 }
 
 export interface ManagedClassEntry {
@@ -744,3 +751,30 @@ export interface ManagedClassEntry {
   linkedSlotIds?: string[];
   createdAtISO: string;
 }
+
+export interface KavindiPayrollEntry {
+  id: string;
+  dateISO: string;
+  timestampMs: number;
+  kind: 'daily_salary' | 'bonus';
+  amountUsd: number;
+  note?: string;
+}
+
+export interface KavindiProfileState {
+  fullName: string;
+  role: string;
+  age: number;
+  location: string;
+  bio: string;
+  phoneLabel: string;
+  dailySalaryUsd: number;
+  autoPayDaily: boolean;
+  netWorthUsd: number;
+  totalSalaryPaidUsd: number;
+  daysEmployed: number;
+  lastPaidDateISO: string | null;
+  joinedDateISO: string;
+  payrollHistory: KavindiPayrollEntry[];
+}
+

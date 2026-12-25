@@ -39,7 +39,7 @@ import {
   getTodayISO,
   getWeekDaysForOffset,
 } from '../utils/dateUtils';
-import { formatUsdCompact, formatUsdFull } from '../utils/exchangeRate';
+import { formatUsdCompact, formatUsdFull, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
 import { suggestMultiSessionPlan } from '../utils/schedulerEngine';
 import { formatDuration, formatTime12h, getEffectiveDurationMinutes } from '../utils/timeUtils';
@@ -202,6 +202,7 @@ export const MissedView = memo(function MissedView({
   onDeleteLinkedSlot,
   onConvertToCoverSeries,
 }: MissedViewProps) {
+  useCurrencySync();
   const todayISO = getTodayISO();
   const dayToDateMap = useMemo(() => {
     const map: Record<string, string> = {};

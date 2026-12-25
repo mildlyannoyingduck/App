@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Shield,
   Sliders,
+  Trophy,
   Wallet,
   X,
 } from 'lucide-react';
@@ -19,6 +20,7 @@ import {
   CrestFrameId,
   CurrencyDisplayMode,
   ExchangeRateState,
+  KavindiProfileState,
   LuxuryMarketplaceItem,
   ProgressionState,
   RingSkinId,
@@ -33,7 +35,11 @@ import {
 } from '../../utils/exchangeRate';
 import { haptics } from '../../utils/haptics';
 import { acquireOverlayActive } from '../../utils/transparency';
-import { computeNetWorthUsd, getWealthTierForNetWorth } from '../../utils/wealthEngine';
+import {
+  computeNetWorthUsd,
+  createDefaultKavindiProfileState,
+  getWealthTierForNetWorth,
+} from '../../utils/wealthEngine';
 import { useBodyScrollLock } from '../FluidControls';
 import { LeagueCrest } from '../LeagueCrest';
 import { WealthAchievementsSection } from './WealthAchievementsSection';
@@ -42,6 +48,7 @@ import { WealthCareerSection } from './WealthCareerSection';
 import { WealthAmount } from './WealthCharts';
 import { WealthCosmeticsAbilitiesSection } from './WealthCosmeticsAbilitiesSection';
 import { WealthDealershipSection } from './WealthDealershipSection';
+import { WealthForbesSection } from './WealthForbesSection';
 import { WealthMarketplaceSection } from './WealthMarketplaceSection';
 import { WealthOverviewSection } from './WealthOverviewSection';
 import { WealthPortfolioSection } from './WealthPortfolioSection';
@@ -76,6 +83,10 @@ interface WealthCentreOverlayProps {
   onEquipCrestFrame: (frameId: CrestFrameId) => void;
   onOpenAppearance: () => void;
   initialSection?: WealthSectionId;
+  kavindiProfile?: KavindiProfileState;
+  todayISO?: string;
+  onUpdateKavindiSalary?: (usd: number) => void;
+  onPayKavindiSalary?: () => { ok: boolean; message: string };
 }
 
 const SECTIONS: Array<{
@@ -84,6 +95,7 @@ const SECTIONS: Array<{
   icon: ComponentType<{ className?: string }>;
 }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { id: 'forbes', label: 'Forbes List', icon: Trophy },
   { id: 'career', label: 'Career', icon: Briefcase },
   { id: 'banking', label: 'Banking', icon: Landmark },
   { id: 'dealership', label: 'Dealership', icon: Car },
@@ -129,8 +141,14 @@ export function WealthCentreOverlay({
   onEquipCrestFrame,
   onOpenAppearance,
   initialSection = 'overview',
+  kavindiProfile,
+  todayISO,
+  onUpdateKavindiSalary,
+  onPayKavindiSalary,
 }: WealthCentreOverlayProps) {
   const [section, setSection] = useState<WealthSectionId>(initialSection);
+  const resolvedKavindi = kavindiProfile ?? createDefaultKavindiProfileState(todayISO);
+  const resolvedTodayISO = todayISO ?? new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
     if (open) setSection(initialSection);
@@ -411,6 +429,19 @@ export function WealthCentreOverlay({
                 streakDays={streakDays}
                 overtimeActive={overtimeActive}
                 onNavigateSection={setSection}
+              />
+            )}
+            {section === 'forbes' && (
+              <WealthForbesSection
+                wealth={wealth}
+                kavindi={resolvedKavindi}
+                mode={wealth.currencyMode}
+                usdToLkr={fxRate.usdToLkr}
+                todayISO={resolvedTodayISO}
+                onUpdateKavindiSalary={onUpdateKavindiSalary ?? (() => {})}
+                onPayKavindiSalary={
+                  onPayKavindiSalary ?? (() => ({ ok: false, message: 'Payroll unavailable' }))
+                }
               />
             )}
             {section === 'career' && (

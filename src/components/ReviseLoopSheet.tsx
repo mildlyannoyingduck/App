@@ -270,7 +270,16 @@ export function ReviseLoopSheet({
                   {activeCount}-Day Recall Cadence
                 </h2>
                 <p className="text-[11px] text-[#0B234A]/65 dark:text-sky-200/70">
-                  {activeCount} session{activeCount === 1 ? '' : 's'} this week · remove any day you don&apos;t need · revives weekly
+                  {activeCount} session{activeCount === 1 ? '' : 's'} this cycle · remove any day you don&apos;t need ·{' '}
+                  {classSlot.specificDateISO
+                    ? 'single cycle'
+                    : classSlot.weekPattern === 'biweekly'
+                      ? 'revives biweekly'
+                      : classSlot.weekPattern === 'week-a'
+                        ? 'revives on Week A'
+                        : classSlot.weekPattern === 'week-b'
+                          ? 'revives on Week B'
+                          : 'revives weekly'}
                 </p>
               </div>
 

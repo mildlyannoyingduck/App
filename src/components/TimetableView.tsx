@@ -74,6 +74,7 @@ import {
   SubjectId,
   TaskImportance,
   TimetableSlot,
+  WeekPattern,
 } from '../types';
 import {
   addDaysISO,
@@ -87,7 +88,7 @@ import {
   getWeekDaysForOffset,
   parseISODateLocal,
 } from '../utils/dateUtils';
-import { formatUsdFull } from '../utils/exchangeRate';
+import { formatUsdCompact, formatUsdFull, useCurrencySync } from '../utils/exchangeRate';
 import { haptics } from '../utils/haptics';
 import { ACADEMIC_PAYOUTS_USD, computeSlotCashPreview } from '../utils/wealthEngine';
 import {
@@ -335,6 +336,7 @@ export const TimetableView = memo(function TimetableView({
   onStartFocusSession,
   onRequestCutSlot,
 }: TimetableViewProps) {
+  useCurrencySync();
   const todayDow = getDayOfWeek();
   const [viewMode, setViewMode] = useState<'grid' | 'day'>('grid');
   const [horizontalOpen, setHorizontalOpen] = useState(false);
@@ -553,6 +555,8 @@ export const TimetableView = memo(function TimetableView({
   const [editingIsCatchUp, setEditingIsCatchUp] = useState<boolean>(false);
   const [formDay, setFormDay] = useState<DayOfWeek>(todayDow);
   const [repeatScope, setRepeatScope] = useState<'recurring' | 'one-off'>('recurring');
+  const [repeatWeekPattern, setRepeatWeekPattern] = useState<WeekPattern>('every');
+  const [biweeklyParity, setBiweeklyParity] = useState<'this-week' | 'next-week'>('this-week');
   const [specificDateInput, setSpecificDateInput] = useState<string>(getTodayISO());
   const [category, setCategory] = useState<SlotCategory>('class');
   const [selectedPresetId, setSelectedPresetId] = useState<string>(CLASS_PRESETS[0].id);
@@ -889,6 +893,8 @@ export const TimetableView = memo(function TimetableView({
     setFormDay(day);
     setSpecificDateInput(targetDayDate);
     setRepeatScope(activeWeekOffset === 0 ? 'recurring' : 'one-off');
+    setRepeatWeekPattern('every');
+    setBiweeklyParity('this-week');
     setCategory('class');
     applyPresetDefaults(CLASS_PRESETS[0].id);
     setSelfSubject('biology');
@@ -935,6 +941,15 @@ export const TimetableView = memo(function TimetableView({
     setEditingIsCatchUp(Boolean(slot.isCatchUpClass));
     setFormDay(slot.day);
     setRepeatScope(slot.specificDateISO ? 'one-off' : 'recurring');
+    setRepeatWeekPattern(slot.weekPattern ?? 'every');
+    if (slot.weekPattern === 'biweekly') {
+      const curMon = getMondayISOForDate(getTodayISO());
+      const ancMon = getMondayISOForDate(slot.biweeklyAnchorISO ?? getTodayISO());
+      const weeksDiff = Math.round(diffDaysISO(curMon, ancMon) / 7);
+      setBiweeklyParity(((weeksDiff % 2) + 2) % 2 === 0 ? 'this-week' : 'next-week');
+    } else {
+      setBiweeklyParity('this-week');
+    }
     setSpecificDateInput(slot.specificDateISO ?? fallbackWeekDate);
     setCategory(slot.category);
     setSeriesLinkId(slot.linkedTaskId ?? '');
@@ -1272,6 +1287,13 @@ export const TimetableView = memo(function TimetableView({
     const effectiveDay = isOneOff
       ? getDayOfWeek(parseISODateLocal(specificDateInput))
       : formDay;
+    const currentMonISO = getMondayISOForDate(getTodayISO());
+    const resolvedBiweeklyAnchor =
+      !isOneOff && repeatWeekPattern === 'biweekly'
+        ? biweeklyParity === 'next-week'
+          ? addDaysISO(currentMonISO, 7)
+          : currentMonISO
+        : undefined;
 
     const isSchoolChoice = category === 'class' && Boolean(selectedPreset.isSchool);
     const effectiveAutoBlock = isSchoolChoice ? false : autoBlock;
@@ -1298,7 +1320,7 @@ export const TimetableView = memo(function TimetableView({
       ? selectedPreset.title
       : classTitle.trim() || selectedPreset.title;
     const resolvedClassSub = isSchoolChoice
-      ? 'School · Unlocked (+$1,500)'
+      ? `School · Unlocked (${formatUsdCompact(ACADEMIC_PAYOUTS_USD.schoolFlat, true)})`
       : cleanNotes ||
         `${selectedPreset.teacher.replace(/\s·\s(Online|Physical)$/, '')} · ${
           SESSION_KIND_META[classSessionKind].label
@@ -1357,7 +1379,8 @@ export const TimetableView = memo(function TimetableView({
             notes: !isSchoolChoice && cleanNotes ? cleanNotes : undefined,
             specificDateISO: isOneOff ? specificDateInput : undefined,
             skippedDates: isOneOff ? undefined : existingSlot?.skippedDates,
-            weekPattern: isOneOff ? undefined : existingSlot?.weekPattern,
+            weekPattern: isOneOff ? undefined : repeatWeekPattern,
+            biweeklyAnchorISO: resolvedBiweeklyAnchor,
             expiresAtISO: isOneOff ? undefined : existingSlot?.expiresAtISO,
             isCatchUpClass: existingSlot?.isCatchUpClass,
             isUnscheduled: false,
@@ -1398,6 +1421,8 @@ export const TimetableView = memo(function TimetableView({
             revisionStage: existingSlot?.revisionStage,
             specificDateISO: isOneOff ? specificDateInput : undefined,
             skippedDates: isOneOff ? undefined : existingSlot?.skippedDates,
+            weekPattern: isOneOff ? undefined : repeatWeekPattern,
+            biweeklyAnchorISO: resolvedBiweeklyAnchor,
             isUnscheduled: false,
           };
 
@@ -3315,7 +3340,13 @@ export const TimetableView = memo(function TimetableView({
                 ? 'Save Changes'
                 : repeatScope === 'one-off'
                   ? `Add to ${formatShortDateISO(specificDateInput)}`
-                  : `Add Weekly (${formDay})`}
+                  : repeatWeekPattern === 'biweekly'
+                    ? `Add Biweekly (${formDay})`
+                    : repeatWeekPattern === 'week-a'
+                      ? `Add Week A (${formDay})`
+                      : repeatWeekPattern === 'week-b'
+                        ? `Add Week B (${formDay})`
+                        : `Add Weekly (${formDay})`}
             </button>
           </div>
         }
@@ -3518,29 +3549,93 @@ export const TimetableView = memo(function TimetableView({
               />
             </div>
           ) : (
-            <div className="ios-glass-control relative grid grid-cols-7 gap-1 rounded-full p-1">
-              {DAYS_ORDER.map((day) => {
-                const active = formDay === day;
-                return (
-                  <button
-                    key={day}
-                    type="button"
-                    onClick={() => {
-                      haptics.tick();
-                      setFormDay(day);
-                      const matched = weekDays.find((d) => d.day === day)?.dateISO;
-                      if (matched) setSpecificDateInput(matched);
-                    }}
-                    className={`min-h-[36px] rounded-full text-xs font-semibold transition-colors duration-150 ${
-                      active
-                        ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
-                        : 'text-[#07142B] dark:text-sky-100'
-                    }`}
-                  >
-                    {day}
-                  </button>
-                );
-              })}
+            <div className="space-y-2.5">
+              <div className="ios-glass-control relative grid grid-cols-7 gap-1 rounded-full p-1">
+                {DAYS_ORDER.map((day) => {
+                  const active = formDay === day;
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => {
+                        haptics.tick();
+                        setFormDay(day);
+                        const matched = weekDays.find((d) => d.day === day)?.dateISO;
+                        if (matched) setSpecificDateInput(matched);
+                      }}
+                      className={`min-h-[36px] rounded-full text-xs font-semibold transition-colors duration-150 ${
+                        active
+                          ? 'bg-blue-600 text-white shadow-sm dark:bg-blue-500'
+                          : 'text-[#07142B] dark:text-sky-100'
+                      }`}
+                    >
+                      {day}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="ios-glass-control grid grid-cols-4 gap-1 rounded-full p-1">
+                {(
+                  [
+                    { id: 'every', label: 'Every Week' },
+                    { id: 'biweekly', label: 'Biweekly' },
+                    { id: 'week-a', label: 'Week A' },
+                    { id: 'week-b', label: 'Week B' },
+                  ] as const
+                ).map((pat) => {
+                  const active = repeatWeekPattern === pat.id;
+                  return (
+                    <button
+                      key={pat.id}
+                      type="button"
+                      onClick={() => {
+                        haptics.tick();
+                        setRepeatWeekPattern(pat.id);
+                      }}
+                      className={`min-h-[32px] rounded-full px-1 text-[11px] font-semibold transition-colors duration-150 whitespace-nowrap ${
+                        active
+                          ? 'bg-cyan-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                          : 'text-[#0B234A]/75 dark:text-sky-200/80'
+                      }`}
+                    >
+                      {pat.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {repeatWeekPattern === 'biweekly' && (
+                <div className="ios-glass-control flex items-center justify-between gap-2 rounded-full px-3.5 py-1.5">
+                  <span className="text-[11px] font-semibold text-[#0B234A]/75 dark:text-sky-200/80">
+                    Biweekly Parity
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {(
+                      [
+                        { id: 'this-week', label: 'This Week' },
+                        { id: 'next-week', label: 'Next Week' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          haptics.tick();
+                          setBiweeklyParity(opt.id);
+                        }}
+                        className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold transition ${
+                          biweeklyParity === opt.id
+                            ? 'bg-blue-600 text-white shadow-sm dark:bg-cyan-400 dark:text-[#04143B]'
+                            : 'bg-white/60 text-[#0B234A]/75 dark:bg-white/10 dark:text-sky-100/80'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -4520,7 +4615,7 @@ export const TimetableView = memo(function TimetableView({
                 ? 'School · Flat Rate'
                 : previewActivityKind === 'class'
                   ? classMode === 'physical'
-                    ? 'Physical Class (+$2,000 commute)'
+                    ? `Physical Class (${formatUsdCompact(ACADEMIC_PAYOUTS_USD.physicalCommuteGrit, true)} commute)`
                     : 'Online Class'
                   : previewActivityKind === 'recording'
                     ? 'Missed Recording Catch-Up'
@@ -5113,7 +5208,15 @@ export const TimetableView = memo(function TimetableView({
                       </p>
                       <p className="tabular-nums mt-0.5 text-[11px] font-medium text-[#0B234A]/80 dark:text-sky-100/85">
                         {peekSlot.startTime} – {peekSlot.endTime} ·{' '}
-                        {peekSlot.specificDateISO ? 'One-off session' : 'Weekly recurring'}
+                        {peekSlot.specificDateISO
+                          ? 'One-off session'
+                          : peekSlot.weekPattern === 'biweekly'
+                            ? 'Biweekly (every 2w)'
+                            : peekSlot.weekPattern === 'week-a'
+                              ? 'Week A (Bio+Chem)'
+                              : peekSlot.weekPattern === 'week-b'
+                                ? 'Week B (Chem-Only)'
+                                : 'Weekly recurring'}
                       </p>
                       {peekIsOvernight && (
                         <p className="tabular-nums mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 dark:text-cyan-300">

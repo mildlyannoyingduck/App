@@ -50,7 +50,7 @@ import {
 } from '../utils/checklistUtils';
 import { addDaysISO, formatShortDateISO, getTodayISO } from '../utils/dateUtils';
 import { haptics } from '../utils/haptics';
-import { formatUsdFull } from '../utils/exchangeRate';
+import { formatUsdFull, useCurrencySync } from '../utils/exchangeRate';
 import { ACADEMIC_PAYOUTS_USD, computeSlotCashPreview } from '../utils/wealthEngine';
 import {
   computeDefaultIntervalWindow,
@@ -119,6 +119,7 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
   onStartFocusSession,
   onCutSlot,
 }: RegularSlotDetailSheetProps) {
+  useCurrencySync();
   const todayISO = getTodayISO();
 
   const [titleDraft, setTitleDraft] = useState('');
@@ -492,7 +493,15 @@ export const RegularSlotDetailSheet = memo(function RegularSlotDetailSheet({
                   </span>
                   <span className="opacity-45">·</span>
                   <span className="font-semibold text-[#0B234A]/70 dark:text-sky-200/75">
-                    {slot.specificDateISO ? formatShortDateISO(slot.specificDateISO) : `Weekly ${slot.day}`}
+                    {slot.specificDateISO
+                      ? formatShortDateISO(slot.specificDateISO)
+                      : slot.weekPattern === 'biweekly'
+                        ? `Biweekly ${slot.day}`
+                        : slot.weekPattern === 'week-a'
+                          ? `Week A ${slot.day}`
+                          : slot.weekPattern === 'week-b'
+                            ? `Week B ${slot.day}`
+                            : `Weekly ${slot.day}`}
                   </span>
                 </>
               )}

@@ -34,7 +34,7 @@ import {
   TimetableSlot,
 } from '../types';
 import { countChecklistProgress } from '../utils/checklistUtils';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import { formatDuration, formatTime12h, getDurationMinutes, getEffectiveDurationMinutes, getSessionIntervalMinutes } from '../utils/timeUtils';
 import {
   CrystalBoltIcon,
@@ -914,6 +914,7 @@ export function SeriesShareCardModal({
   streakCount: number;
   onClose: () => void;
 }) {
+  useCurrencySync();
   const cardRef = useRef<HTMLDivElement | null>(null);
   if (!open || !task) return null;
 

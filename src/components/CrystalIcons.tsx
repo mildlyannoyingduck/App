@@ -135,6 +135,47 @@ export const CrystalPlannerIcon = memo(function CrystalPlannerIcon({
   );
 });
 
+export const CrystalClassesIcon = memo(function CrystalClassesIcon({
+  active = false,
+  className = 'h-[21px] w-[21px]',
+}: DockIconProps) {
+  const uid = useId();
+  const fillId = `crystClassesFill-${uid}`;
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={fillId} x1="3" y1="4" x2="21" y2="16" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity={active ? '0.96' : '0.42'} />
+          <stop offset="55%" stopColor="#6366F1" stopOpacity={active ? '0.94' : '0.34'} />
+          <stop offset="100%" stopColor="#22D3EE" stopOpacity={active ? '0.92' : '0.32'} />
+        </linearGradient>
+      </defs>
+      <path
+        d="M12 3.8L21 8.2L12 12.6L3 8.2L12 3.8Z"
+        fill={`url(#${fillId})`}
+        stroke="currentColor"
+        strokeWidth={active ? '1.8' : '1.55'}
+        strokeLinejoin="round"
+      />
+      <path
+        d="M6.4 10.4V15.6C6.4 17.4 8.9 19.1 12 19.1C15.1 19.1 17.6 17.4 17.6 15.6V10.4"
+        fill={`url(#${fillId})`}
+        fillOpacity={active ? '0.45' : '0.22'}
+        stroke="currentColor"
+        strokeWidth={active ? '1.75' : '1.5'}
+        strokeLinecap="round"
+      />
+      <path
+        d="M19.5 9.2V15.8"
+        stroke={active ? '#F59E0B' : 'currentColor'}
+        strokeWidth={active ? '1.9' : '1.5'}
+        strokeLinecap="round"
+      />
+      <circle cx="19.5" cy="16.4" r={active ? '1.35' : '1'} fill={active ? '#FBBF24' : 'currentColor'} />
+    </svg>
+  );
+});
+
 export const CrystalMissedIcon = memo(function CrystalMissedIcon({
   active = false,
   className = 'h-[21px] w-[21px]',

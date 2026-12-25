@@ -9,6 +9,7 @@ interface RollingNumberProps {
   durationMs?: number;
   suffix?: string;
   format?: (val: number) => string;
+  formatKey?: string | number;
   className?: string;
 }
 
@@ -21,6 +22,7 @@ export const RollingNumber = memo(function RollingNumber({
   durationMs = 460,
   suffix = '',
   format,
+  formatKey,
   className = '',
 }: RollingNumberProps) {
   const spanRef = useRef<HTMLSpanElement>(null);
@@ -74,7 +76,7 @@ export const RollingNumber = memo(function RollingNumber({
     return () => {
       if (rafId !== null) window.cancelAnimationFrame(rafId);
     };
-  }, [value, durationMs, suffix]);
+  }, [value, durationMs, suffix, formatKey]);
 
   return (
     <span ref={spanRef} className={className}>

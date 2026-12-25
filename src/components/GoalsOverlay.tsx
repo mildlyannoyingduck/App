@@ -28,7 +28,7 @@ import {
   StudyTask,
   SubjectId,
 } from '../types';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import { EvaluatedGoal, GoalsSummary } from '../utils/goalsEngine';
 import { haptics } from '../utils/haptics';
 import {
@@ -235,6 +235,7 @@ export const GoalsOverlay = memo(function GoalsOverlay({
   onAdjustManualGoal,
   onClaimReward,
 }: GoalsOverlayProps) {
+  useCurrencySync();
   const [filter, setFilter] = useState<ViewFilter>('active');
   const [showArchived, setShowArchived] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);

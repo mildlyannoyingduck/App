@@ -103,7 +103,7 @@ import {
   toggleParentChecklistItem,
   toggleSubtaskItem,
 } from '../utils/checklistUtils';
-import { formatUsdCompact } from '../utils/exchangeRate';
+import { formatUsdCompact, useCurrencySync } from '../utils/exchangeRate';
 import { GoalsSummary } from '../utils/goalsEngine';
 import { haptics } from '../utils/haptics';
 import { emitWaterSplashAtElement } from '../utils/liquidMotion';
@@ -518,6 +518,7 @@ export const DayView = memo(function DayView({
   onStartFocusSession,
   onRequestCutSlot,
 }: DayViewProps) {
+  useCurrencySync();
   const [clockTickMs, setClockTickMs] = useState<number>(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -1785,7 +1786,7 @@ export const DayView = memo(function DayView({
         checklist: !isSchoolQuick && qaChecklist.length > 0 ? qaChecklist : undefined,
         title: effectiveTitle,
         subtitle: isSchoolQuick
-          ? 'School · Unlocked (+$1,500)'
+          ? `School · Unlocked (${formatUsdCompact(ACADEMIC_PAYOUTS_USD.schoolFlat, true)})`
           : formatSessionKindLabel({
               title: effectiveTitle,
               subtitle: '',
@@ -4556,7 +4557,7 @@ export const DayView = memo(function DayView({
                           <span className={`font-semibold ${meta.text}`}>{meta.short}</span> ·{' '}
                           {item.dayLabel} ·{' '}
                           {school
-                            ? 'Unlocked · +$1,500'
+                            ? `Unlocked · ${formatUsdCompact(ACADEMIC_PAYOUTS_USD.schoolFlat, true)}`
                             : item.slot.mode === 'physical'
                               ? 'Physical'
                               : 'Online'}
@@ -5304,7 +5305,9 @@ export const DayView = memo(function DayView({
               {qaSlotCat === 'class' && qaIsSchool ? (
                 <div className="ios-glass-school flex items-center justify-between rounded-full border px-4 py-2.5 text-xs font-semibold">
                   <span>Phone stays unlocked during School</span>
-                  <span className="tabular-nums opacity-85">+$1,500 flat</span>
+                  <span className="tabular-nums opacity-85">
+                    {formatUsdCompact(ACADEMIC_PAYOUTS_USD.schoolFlat, true)} flat
+                  </span>
                 </div>
               ) : (
                 <div className="ios-glass-control flex items-center justify-between rounded-full px-4 py-2.5">

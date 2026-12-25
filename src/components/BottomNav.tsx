@@ -9,6 +9,7 @@ import {
 import { TabId } from '../types';
 import { haptics } from '../utils/haptics';
 import {
+  CrystalClassesIcon,
   CrystalHomeIcon,
   CrystalMissedIcon,
   CrystalPapersIcon,
@@ -30,6 +31,7 @@ const NAV_ITEMS: {
   { id: 'day', label: 'Home', icon: CrystalHomeIcon },
   { id: 'timetable', label: 'Timetable', icon: CrystalTimetableIcon },
   { id: 'planner', label: 'Series', icon: CrystalPlannerIcon },
+  { id: 'classes', label: 'Classes', icon: CrystalClassesIcon },
   { id: 'missed', label: 'Missed', icon: CrystalMissedIcon },
   { id: 'papers', label: 'Papers', icon: CrystalPapersIcon },
 ];
@@ -148,7 +150,7 @@ export const BottomNav = memo(function BottomNav({
         onPointerMove={handleNavPointerMove}
         onPointerUp={endScrub}
         onPointerCancel={endScrub}
-        className="ios-glass-dock ios-glass-prism-rim pointer-events-auto relative mx-auto grid h-[64px] max-w-xl touch-pan-y select-none grid-cols-5 items-center rounded-full px-1.5 py-1 sm:h-[68px]"
+        className="ios-glass-dock ios-glass-prism-rim pointer-events-auto relative mx-auto grid h-[64px] max-w-2xl touch-pan-y select-none grid-cols-6 items-center rounded-full px-1.5 py-1 sm:h-[68px]"
       >
         {/* Dynamic Morphing Refractive Liquid Droplet Capsule */}
         <div
@@ -161,7 +163,7 @@ export const BottomNav = memo(function BottomNav({
             transition:
               'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)',
           }}
-          className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 w-[calc((100%-12px)/5)] px-0.5 will-change-transform"
+          className="pointer-events-none absolute bottom-1.5 left-1.5 top-1.5 w-[calc((100%-12px)/6)] px-0.5 will-change-transform"
         >
           <div
             className="relative flex h-full w-full flex-col items-center overflow-hidden rounded-full border border-white bg-gradient-to-b from-white via-sky-50/88 to-cyan-100/72 shadow-[0_10px_24px_rgba(14,165,233,0.28),inset_0_3px_0_rgba(255,255,255,1),inset_0_-3px_6px_rgba(56,189,248,0.28),inset_1.5px_0_0_rgba(255,255,255,0.92)] dark:border-cyan-200/65 dark:from-cyan-300/46 dark:via-sky-400/26 dark:to-indigo-400/24 dark:shadow-[0_10px_26px_rgba(34,211,238,0.32),inset_0_3px_0_rgba(224,247,254,0.68),inset_0_-3px_6px_rgba(16,185,129,0.28)]"
@@ -212,7 +214,7 @@ export const BottomNav = memo(function BottomNav({
                   isActive ? '-translate-y-[1.5px] scale-[1.10]' : 'scale-95 opacity-80'
                 }`}
               >
-                <Icon active={isActive} className="h-[20px] w-[20px]" />
+                <Icon active={isActive} className="h-[19px] w-[19px]" />
                 {badgeCount > 0 && (
                   <span
                     className={`tabular-nums absolute -right-2.5 -top-1 flex h-3.5 min-w-[14px] items-center justify-center rounded-full px-1 text-[8px] font-bold text-white shadow-sm ${
@@ -229,7 +231,7 @@ export const BottomNav = memo(function BottomNav({
               </span>
 
               <span
-                className={`max-w-full truncate text-[10px] tracking-tight whitespace-nowrap transition-opacity duration-200 sm:text-[10.5px] ${
+                className={`max-w-full truncate text-[9.5px] tracking-tight whitespace-nowrap transition-opacity duration-200 sm:text-[10.5px] ${
                   isActive ? 'font-bold opacity-100' : 'font-medium opacity-75'
                 }`}
               >
