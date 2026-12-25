@@ -533,10 +533,15 @@ function findDayCandidates(options: {
       : s.day;
     return effectiveDay === day;
   });
-  const dayLoadMins = daySlots.reduce(
+  const existingSlotMins = daySlots.reduce(
     (acc, s) => acc + Math.max(0, Math.min(1440, getEffectiveEndMin(s)) - toMinutes(s.startTime)),
     0,
   );
+  const extraScheduledMins = extraBusy.reduce((acc, b) => {
+    if (b.kind === 'excluded') return acc;
+    return acc + Math.max(0, Math.min(1440, b.endMin) - Math.max(0, b.startMin));
+  }, 0);
+  const dayLoadMins = Math.min(1440, existingSlotMins + extraScheduledMins);
 
   const deadlineFit: DayCandidate['deadlineFit'] =
     daysUntilDeadline === null
@@ -682,14 +687,14 @@ function findDayCandidates(options: {
 
         if (importance === 'urgent') {
           score += 140 - offsetFromToday * 28 - startMin / 120;
-          score -= loadPenalty * 1.2;
+          score -= loadPenalty * 3.0;
         } else if (importance === 'high') {
-          score += 75 - offsetFromToday * 14 - loadPenalty * 2.5 - startMin / 200;
+          score += 75 - offsetFromToday * 14 - loadPenalty * 6.5 - startMin / 200;
         } else if (importance === 'medium') {
-          score += 25 - offsetFromToday * 5 - loadPenalty * 4.2;
+          score += 25 - offsetFromToday * 5 - loadPenalty * 10.5;
           if (isVeryEarlyOrLate && pref === 'any') score -= 18;
         } else {
-          score -= offsetFromToday * 1.5 + loadPenalty * 6.5;
+          score -= offsetFromToday * 1.5 + loadPenalty * 14.0;
           if (isVeryEarlyOrLate && pref === 'any') score -= 35;
         }
 
@@ -1343,8 +1348,23 @@ export function suggestMultiDaySeriesSlots(options: {
 
   const extraBusyByDate: Record<string, BusyInterval[]> = {};
   const countByDate: Record<string, number> = {};
+  const addedMinsByDate: Record<string, number> = {};
   const countByWeekKey: Record<string, number> = {};
   const picked: SlotSuggestion[] = [];
+
+  const scanList = isExplicitFreq
+    ? Array.from(new Set([...allHorizonDates, ...explicitTargetDates])).sort()
+    : allHorizonDates;
+
+  // Precompute existing scheduled workload (minutes) per eligible date for even daily balancing
+  const existingMinsByDate: Record<string, number> = {};
+  for (const dISO of scanList) {
+    const active = getActiveSlotsForExactDate(slots, dISO, resolver);
+    existingMinsByDate[dISO] = active.reduce((acc, s) => {
+      if (s.isUnscheduled) return acc;
+      return acc + Math.max(0, Math.min(1440, getEffectiveEndMin(s)) - toMinutes(s.startTime));
+    }, 0);
+  }
 
   for (let i = 0; i < totalSessions; i++) {
     const seriesDayIdx = targetDayIndices[i];
@@ -1357,10 +1377,16 @@ export function suggestMultiDaySeriesSlots(options: {
       ? toExtendedEndMinutes(prevPicked.startTime, prevPicked.endTime)
       : -1;
 
-    // Proportional bucket inside datePool so sessions ALWAYS spread evenly from Day 0 to end
+    // Evenly space ideal target indices across [0, M-1] so sessions balance from start to end
     const M = Math.max(1, datePool.length);
+    const idealGapDays =
+      totalSessions > 1 && M > 1 ? (M - 1) / (totalSessions - 1) : 1;
+    const evenTargetIdx =
+      totalSessions <= 1
+        ? 0
+        : Math.round((i * (M - 1)) / (totalSessions - 1));
     const bucketStartIdx = isExplicitFreq
-      ? Math.max(0, poolIndexByDate[explicitTargetDates[i]] ?? Math.floor((i * M) / totalSessions))
+      ? Math.max(0, poolIndexByDate[explicitTargetDates[i]] ?? evenTargetIdx)
       : Math.floor((i * M) / totalSessions);
     const bucketEndIdx = isExplicitFreq
       ? bucketStartIdx
@@ -1369,7 +1395,7 @@ export function suggestMultiDaySeriesSlots(options: {
         : bucketStartIdx;
     const targetDateISO = isExplicitFreq
       ? (explicitTargetDates[i] ?? datePool[Math.min(M - 1, bucketStartIdx)])
-      : datePool[Math.min(M - 1, Math.round((bucketStartIdx + bucketEndIdx) / 2))];
+      : datePool[Math.min(M - 1, Math.max(0, evenTargetIdx))];
     const targetRelDay = Math.max(0, diffDaysISO(scanBaseISO, targetDateISO));
 
     type ScoredEntry = SlotSuggestion & { _score: number };
@@ -1382,10 +1408,6 @@ export function suggestMultiDaySeriesSlots(options: {
     const orderedBalanced: ScoredEntry[] = [];
     const orderedCands: ScoredEntry[] = [];
     const allCands: ScoredEntry[] = [];
-
-    const scanList = isExplicitFreq
-      ? Array.from(new Set([...allHorizonDates, ...explicitTargetDates])).sort()
-      : allHorizonDates;
 
     for (const dateISO of scanList) {
       const offsetFromToday = Math.max(0, diffDaysISO(todayISO, dateISO));
@@ -1441,6 +1463,10 @@ export function suggestMultiDaySeriesSlots(options: {
       // so busy early weeks never push sessions into a late deadline pile-up!
       const weekCapPenalty =
         maxSessionsPerWeek !== undefined && weekLoad >= maxSessionsPerWeek ? -1800 : 0;
+      const weekBalancePenalty = -weekLoad * 95;
+      const combinedDayHours =
+        ((existingMinsByDate[dateISO] ?? 0) + (addedMinsByDate[dateISO] ?? 0)) / 60;
+      const combinedLoadBalancePenalty = -combinedDayHours * 18;
       const exactMatchBonus = isInsideBucket ? 400 : 0;
       const uncappedDriftPenalty = -distDaysFromTarget * (isExplicitFreq ? 120 : 85);
       const dayLoadBalancePenalty = -dateLoad * 1200;
@@ -1454,6 +1480,10 @@ export function suggestMultiDaySeriesSlots(options: {
           cand.startMin >= prevPickedEndMin;
         const isMonotonic = (isStrictlyAfterDate || isSameDayAfterPrev) && !violatesSibMin;
         const underDayCap = dateLoad < maxAllowedPerDay;
+        const gapBalancePenalty =
+          !isExplicitFreq && i > 0 && prevPickedDate && isStrictlyAfterDate
+            ? -Math.abs(Math.max(0, diffDaysISO(prevPickedDate, dateISO)) - idealGapDays) * 35
+            : 0;
 
         // Strip out findDayCandidates' recency term when pacing evenly so Day 0 and Day 29 play fair
         const score =
@@ -1463,6 +1493,9 @@ export function suggestMultiDaySeriesSlots(options: {
           exactMatchBonus +
           uncappedDriftPenalty +
           dayLoadBalancePenalty +
+          combinedLoadBalancePenalty +
+          weekBalancePenalty +
+          gapBalancePenalty +
           weekCapPenalty +
           sibPenalty +
           (isStrictlyAfterDate ? 40 : isSameDayAfterPrev ? 5 : -2000);
@@ -1538,15 +1571,19 @@ export function suggestMultiDaySeriesSlots(options: {
 
       const sMin = toMinutes(clean.startTime);
       const eMin = toExtendedEndMinutes(clean.startTime, clean.endTime);
+      const day1Added = Math.max(0, Math.min(1440, eMin) - Math.max(0, sMin));
+      addedMinsByDate[clean.dateISO] = (addedMinsByDate[clean.dateISO] ?? 0) + day1Added;
       extraBusyByDate[clean.dateISO] = [
         ...(extraBusyByDate[clean.dateISO] ?? []),
         { startMin: sMin, endMin: Math.min(1440, eMin), kind: 'slot' },
       ];
       if (eMin > 1440) {
         const nextDateISO = addDaysISO(clean.dateISO, 1);
+        const spillMins = eMin - 1440;
+        addedMinsByDate[nextDateISO] = (addedMinsByDate[nextDateISO] ?? 0) + spillMins;
         extraBusyByDate[nextDateISO] = [
           ...(extraBusyByDate[nextDateISO] ?? []),
-          { startMin: 0, endMin: eMin - 1440, kind: 'slot' },
+          { startMin: 0, endMin: spillMins, kind: 'slot' },
         ];
       }
     }

@@ -1,4 +1,4 @@
-import { Check, Coffee, Lock, Trash2, Unlock, X } from 'lucide-react';
+import { Check, Lock, Trash2, Unlock, X } from 'lucide-react';
 import { FormEvent, memo, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -11,11 +11,9 @@ import {
   SimpleSubjectId,
 } from './types';
 import {
-  computeDefaultIntervalWindow,
   formatDuration,
   getDayOfWeek,
   getDurationMinutes,
-  getSimpleIntervalWindow,
   getTodayISO,
   minutesToHHMM,
   parseISODate,
@@ -45,8 +43,6 @@ const DURATION_PRESETS = [
   { label: '3h', mins: 180 },
 ];
 
-const BREAK_PRESETS = [10, 15, 20, 30, 45, 60];
-
 export const SimpleSlotModal = memo(function SimpleSlotModal({
   open,
   editingSlot,
@@ -68,13 +64,6 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
   const [dateISO, setDateISO] = useState(defaultDateISO ?? todayISO);
   const [startTime, setStartTime] = useState(defaultStartTime);
   const [endTime, setEndTime] = useState(minutesToHHMM(toMinutes(defaultStartTime) + 60));
-  const [hasInterval, setHasInterval] = useState(false);
-  const [intervalStartTime, setIntervalStartTime] = useState(() =>
-    computeDefaultIntervalWindow(defaultStartTime, minutesToHHMM(toMinutes(defaultStartTime) + 60)).intervalStartTime,
-  );
-  const [intervalEndTime, setIntervalEndTime] = useState(() =>
-    computeDefaultIntervalWindow(defaultStartTime, minutesToHHMM(toMinutes(defaultStartTime) + 60)).intervalEndTime,
-  );
   const [autoBlock, setAutoBlock] = useState(true);
 
   useEffect(() => {
@@ -88,22 +77,9 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
       setDateISO(editingSlot.specificDateISO ?? defaultDateISO ?? todayISO);
       setStartTime(editingSlot.startTime);
       setEndTime(editingSlot.endTime);
-      const existingIv = getSimpleIntervalWindow(editingSlot);
-      if (existingIv) {
-        setHasInterval(true);
-        setIntervalStartTime(existingIv.startTime);
-        setIntervalEndTime(existingIv.endTime);
-      } else {
-        const def = computeDefaultIntervalWindow(editingSlot.startTime, editingSlot.endTime);
-        setHasInterval(false);
-        setIntervalStartTime(def.intervalStartTime);
-        setIntervalEndTime(def.intervalEndTime);
-      }
       setAutoBlock(editingSlot.autoBlock);
     } else {
       const start = defaultStartTime || '18:00';
-      const end = minutesToHHMM(toMinutes(start) + 60);
-      const def = computeDefaultIntervalWindow(start, end);
       setTitle('');
       setSubject('chemistry');
       setCategory('self-study');
@@ -111,10 +87,7 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
       setRepeatWeekly(true);
       setDateISO(defaultDateISO ?? todayISO);
       setStartTime(start);
-      setEndTime(end);
-      setHasInterval(false);
-      setIntervalStartTime(def.intervalStartTime);
-      setIntervalEndTime(def.intervalEndTime);
+      setEndTime(minutesToHHMM(toMinutes(start) + 60));
       setAutoBlock(true);
     }
   }, [open, editingSlot, defaultDay, defaultDateISO, defaultStartTime, todayISO]);
@@ -131,89 +104,14 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
   if (!open || typeof document === 'undefined') return null;
 
   const durationMins = getDurationMinutes(startTime, endTime);
-  const activeInterval = hasInterval
-    ? getSimpleIntervalWindow({
-        startTime,
-        endTime,
-        intervalStartTime,
-        intervalEndTime,
-      })
-    : null;
-  const intervalInvalid = hasInterval && !activeInterval;
-  const intervalMins = activeInterval?.durationMins ?? 0;
-  const netStudyMins = Math.max(0, durationMins - intervalMins);
-
-  const syncDefaultIntervalIfClosed = (nextStart: string, nextEnd: string) => {
-    if (!hasInterval) {
-      const def = computeDefaultIntervalWindow(nextStart, nextEnd);
-      setIntervalStartTime(def.intervalStartTime);
-      setIntervalEndTime(def.intervalEndTime);
-    }
-  };
 
   const handleApplyDuration = (mins: number) => {
     triggerHaptic('tick');
-    const nextEnd = minutesToHHMM(toMinutes(startTime) + mins);
-    setEndTime(nextEnd);
-    if (hasInterval) {
-      const valid = getSimpleIntervalWindow({
-        startTime,
-        endTime: nextEnd,
-        intervalStartTime,
-        intervalEndTime,
-      });
-      if (!valid) {
-        const def = computeDefaultIntervalWindow(startTime, nextEnd);
-        setIntervalStartTime(def.intervalStartTime);
-        setIntervalEndTime(def.intervalEndTime);
-      }
-    } else {
-      const def = computeDefaultIntervalWindow(startTime, nextEnd);
-      setIntervalStartTime(def.intervalStartTime);
-      setIntervalEndTime(def.intervalEndTime);
-    }
-  };
-
-  const handleToggleInterval = () => {
-    triggerHaptic('tick');
-    if (!hasInterval) {
-      const currentValid = getSimpleIntervalWindow({
-        startTime,
-        endTime,
-        intervalStartTime,
-        intervalEndTime,
-      });
-      if (!currentValid) {
-        const def = computeDefaultIntervalWindow(startTime, endTime);
-        setIntervalStartTime(def.intervalStartTime);
-        setIntervalEndTime(def.intervalEndTime);
-      }
-      setHasInterval(true);
-    } else {
-      setHasInterval(false);
-    }
-  };
-
-  const handleApplyBreakPreset = (breakMins: number) => {
-    triggerHaptic('tick');
-    const s = toMinutes(startTime);
-    const e = s + durationMins;
-    if (breakMins >= durationMins) return;
-    let ivStart = toMinutes(intervalStartTime);
-    if (e > 1440 && ivStart < s) ivStart += 1440;
-    if (ivStart < s || ivStart + breakMins > e) {
-      ivStart = s + Math.floor((durationMins - breakMins) / 2);
-      if (durationMins >= 60) {
-        ivStart = Math.max(s + 15, Math.min(e - breakMins - 15, Math.round(ivStart / 15) * 15));
-      }
-    }
-    setIntervalStartTime(minutesToHHMM(ivStart));
-    setIntervalEndTime(minutesToHHMM(ivStart + breakMins));
+    setEndTime(minutesToHHMM(toMinutes(startTime) + mins));
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    if (intervalInvalid) return;
     const cleanedTitle = title.trim() || SIMPLE_SUBJECT_META[subject].label;
     const resolvedDay = repeatWeekly ? day : getDayOfWeek(parseISODate(dateISO));
 
@@ -226,15 +124,6 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
       specificDateISO: repeatWeekly ? undefined : dateISO,
       startTime,
       endTime,
-      ...(activeInterval
-        ? {
-            intervalStartTime: activeInterval.startTime,
-            intervalEndTime: activeInterval.endTime,
-          }
-        : {
-            intervalStartTime: undefined,
-            intervalEndTime: undefined,
-          }),
       autoBlock,
     };
 
@@ -456,9 +345,7 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
                 Time
               </p>
               <span className="tabular-nums text-[11px] font-bold text-blue-700 dark:text-cyan-300">
-                {activeInterval
-                  ? `${formatDuration(netStudyMins)} study · ${formatDuration(intervalMins)} break`
-                  : formatDuration(durationMins)}
+                {formatDuration(durationMins)}
               </span>
             </div>
 
@@ -474,10 +361,7 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
                   id="simple-start-time"
                   type="time"
                   value={startTime}
-                  onChange={(e) => {
-                    setStartTime(e.target.value);
-                    syncDefaultIntervalIfClosed(e.target.value, endTime);
-                  }}
+                  onChange={(e) => setStartTime(e.target.value)}
                   className="ios-glass-control tabular-nums h-11 w-full rounded-2xl px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-sky-400/70"
                 />
               </div>
@@ -492,10 +376,7 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
                   id="simple-end-time"
                   type="time"
                   value={endTime}
-                  onChange={(e) => {
-                    setEndTime(e.target.value);
-                    syncDefaultIntervalIfClosed(startTime, e.target.value);
-                  }}
+                  onChange={(e) => setEndTime(e.target.value)}
                   className="ios-glass-control tabular-nums h-11 w-full rounded-2xl px-3 text-sm font-semibold outline-none focus:ring-2 focus:ring-sky-400/70"
                 />
               </div>
@@ -520,113 +401,6 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
                 );
               })}
             </div>
-          </div>
-
-          {/* Break / Interval */}
-          <div className="ios-glass-control rounded-2xl p-3">
-            <button
-              type="button"
-              onClick={handleToggleInterval}
-              className="flex w-full items-center justify-between gap-3 text-left"
-            >
-              <span className="flex items-center gap-2.5">
-                <Coffee
-                  className={`h-4.5 w-4.5 shrink-0 ${
-                    hasInterval
-                      ? 'text-amber-600 dark:text-amber-300'
-                      : 'text-[#0B234A]/55 dark:text-sky-200/55'
-                  }`}
-                />
-                <span>
-                  <span className="block text-xs font-bold">
-                    Break / Interval
-                  </span>
-                  <span className="block text-[10.5px] text-[#0B234A]/65 dark:text-sky-200/65">
-                    {hasInterval
-                      ? 'Excluded from hours & unlocks phone during break'
-                      : 'Add a break inside this session'}
-                  </span>
-                </span>
-              </span>
-              <span
-                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors ${
-                  hasInterval ? 'bg-amber-500' : 'bg-[#0B234A]/20 dark:bg-white/20'
-                }`}
-              >
-                <span
-                  className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                    hasInterval ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </span>
-            </button>
-
-            {hasInterval && (
-              <div className="mt-3 space-y-2.5 border-t border-white/40 pt-3 dark:border-sky-200/12">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label
-                      htmlFor="simple-break-start"
-                      className="mb-1 block text-[10.5px] font-medium text-[#0B234A]/65 dark:text-sky-200/65"
-                    >
-                      Break start
-                    </label>
-                    <input
-                      id="simple-break-start"
-                      type="time"
-                      value={intervalStartTime}
-                      onChange={(e) => setIntervalStartTime(e.target.value)}
-                      className="ios-glass-control tabular-nums h-10 w-full rounded-xl px-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-400/70"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="simple-break-end"
-                      className="mb-1 block text-[10.5px] font-medium text-[#0B234A]/65 dark:text-sky-200/65"
-                    >
-                      Break end
-                    </label>
-                    <input
-                      id="simple-break-end"
-                      type="time"
-                      value={intervalEndTime}
-                      onChange={(e) => setIntervalEndTime(e.target.value)}
-                      className="ios-glass-control tabular-nums h-10 w-full rounded-xl px-2.5 text-sm font-semibold outline-none focus:ring-2 focus:ring-amber-400/70"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {BREAK_PRESETS.filter((m) => m < durationMins).map((m) => {
-                    const active = activeInterval?.durationMins === m;
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => handleApplyBreakPreset(m)}
-                        className={`rounded-full px-2.5 py-1 text-[10.5px] font-bold transition-colors ${
-                          active
-                            ? 'bg-amber-500 text-white'
-                            : 'bg-white/45 text-[#0B234A]/78 dark:bg-white/[0.08] dark:text-sky-100/80'
-                        }`}
-                      >
-                        {m === 60 ? '1h' : `${m}m`}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {intervalInvalid ? (
-                  <p className="rounded-xl bg-rose-500/14 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-                    Break must fit inside the slot time and be shorter than the full session.
-                  </p>
-                ) : (
-                  <p className="tabular-nums text-[11px] font-semibold text-amber-700 dark:text-amber-300">
-                    Net study time: {formatDuration(netStudyMins)} ({formatDuration(intervalMins)} break)
-                  </p>
-                )}
-              </div>
-            )}
           </div>
 
           {/* Phone Lock Toggle */}
@@ -686,10 +460,7 @@ export const SimpleSlotModal = memo(function SimpleSlotModal({
             )}
             <button
               type="submit"
-              disabled={intervalInvalid}
-              className={`tactile-press flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 text-sm font-bold text-white shadow-lg shadow-blue-600/25 ${
-                intervalInvalid ? 'cursor-not-allowed opacity-50' : ''
-              }`}
+              className="tactile-press flex h-11 flex-1 items-center justify-center rounded-full bg-gradient-to-r from-blue-600 to-cyan-500 text-sm font-bold text-white shadow-lg shadow-blue-600/25"
             >
               {editingSlot ? 'Save Changes' : 'Add Slot'}
             </button>

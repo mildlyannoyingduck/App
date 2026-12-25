@@ -740,6 +740,7 @@ export const DayView = memo(function DayView({
     let classStudiedMins = 0;
     let selfStudiedMins = 0;
     let schoolStudiedMins = 0;
+    const studiedByDateISO: Record<string, number> = {};
 
     const perSubject: Record<SubjectId, { planned: number; done: number }> = {
       biology: { planned: 0, done: 0 },
@@ -749,6 +750,7 @@ export const DayView = memo(function DayView({
     };
 
     for (const wd of currentWeekDays) {
+      let dayCreditedTotal = 0;
       const list = currentWeekData.slotsByDay[wd.day] ?? [];
       const log = dailyLogs[wd.dateISO];
       const doneIds = log?.completedSlotIds ?? [];
@@ -774,6 +776,7 @@ export const DayView = memo(function DayView({
 
         if (credited > 0) {
           studiedMins += credited;
+          dayCreditedTotal += credited;
           if (school) {
             schoolStudiedMins += credited;
           } else {
@@ -811,6 +814,7 @@ export const DayView = memo(function DayView({
 
         if (credited > 0) {
           studiedMins += credited;
+          dayCreditedTotal += credited;
           if (school) {
             schoolStudiedMins += credited;
           } else {
@@ -820,7 +824,14 @@ export const DayView = memo(function DayView({
           }
         }
       }
+
+      if (dayCreditedTotal > 0) {
+        studiedByDateISO[wd.dateISO] = dayCreditedTotal;
+      }
     }
+
+    const activeDaysCount = Object.keys(studiedByDateISO).length;
+    const avgDailyMins = activeDaysCount > 0 ? Math.round(studiedMins / activeDaysCount) : 0;
 
     const completionPct =
       plannedMins > 0
@@ -861,6 +872,8 @@ export const DayView = memo(function DayView({
       classStudiedMins,
       selfStudiedMins,
       schoolStudiedMins,
+      activeDaysCount,
+      avgDailyMins,
       completionPct,
       perSubject,
       topSubject,
@@ -2000,37 +2013,14 @@ export const DayView = memo(function DayView({
         </div>
       )}
 
-      {/* Compact Focus Glance Header (single sleek progress arc, expands full Hero on tap) */}
+      {/* Compact Weekly Insights Header (distinct from Today/Deadlines deck below, expands full Analysis on tap) */}
       {(() => {
-        const glanceTotal = todaySlots.length;
-        const glanceDone = todaySlots.filter((s) => todayCompletedIds.includes(s.id)).length;
-        const glanceLeft = Math.max(0, glanceTotal - glanceDone);
-        const glancePct = glanceTotal > 0 ? Math.round((glanceDone / glanceTotal) * 100) : 0;
+        const weekPct = Math.max(0, Math.min(100, currentWeekTelemetry.completionPct));
         const glanceCirc = 2 * Math.PI * 16;
-        const glanceOffset = glanceCirc * (1 - glancePct / 100);
-        const pendingSorted = todaySlots
-          .filter((s) => !todayCompletedIds.includes(s.id))
-          .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
-        const liveSlot = pendingSorted.find((s) => {
-          const st = toMinutes(s.startTime);
-          const en = toExtendedEndMinutes(s.startTime, s.endTime);
-          return currentMinuteOfDay >= st && currentMinuteOfDay < en;
-        });
-        const upcomingSlot = pendingSorted.find((s) => toMinutes(s.startTime) > currentMinuteOfDay);
-        let nextLabel = 'All clear today';
-        let nextSub = `${glanceDone} done`;
-        if (liveSlot) {
-          const rem = Math.max(1, toExtendedEndMinutes(liveSlot.startTime, liveSlot.endTime) - currentMinuteOfDay);
-          nextLabel = `Live · ${liveSlot.title}`;
-          nextSub = `${formatDuration(rem)} left`;
-        } else if (upcomingSlot) {
-          const wait = Math.max(1, toMinutes(upcomingSlot.startTime) - currentMinuteOfDay);
-          nextLabel = upcomingSlot.title;
-          nextSub = `In ${formatDuration(wait)} · ${formatTime12h(upcomingSlot.startTime)}`;
-        } else if (glanceLeft > 0) {
-          nextLabel = `${glanceLeft} left to wrap up`;
-          nextSub = `${glanceDone}/${glanceTotal} done`;
-        }
+        const glanceOffset = glanceCirc * (1 - weekPct / 100);
+        const topMeta = SUBJECT_META[currentWeekTelemetry.topSubject] ?? SUBJECT_META.other;
+        const headline = `This Week · ${formatDuration(currentWeekTelemetry.studiedMins)} studied`;
+        const subMeta = `Grade ${weeklyStudyGrade.letter} · ${progression.streakDays}d streak · ${topMeta.name}`;
 
         return (
           <button
@@ -2068,15 +2058,15 @@ export const DayView = memo(function DayView({
                   />
                 </svg>
                 <span className="tabular-nums absolute text-[10px] font-extrabold text-[#07142B] dark:text-white">
-                  {glancePct}%
+                  {weekPct}%
                 </span>
               </div>
               <div className="min-w-0">
                 <p className="truncate text-xs font-bold text-[#07142B] dark:text-white">
-                  {nextLabel}
+                  {headline}
                 </p>
                 <p className="tabular-nums truncate text-[11px] font-medium text-[#0B234A]/70 dark:text-sky-200/75">
-                  {nextSub} · {glanceDone} done / {glanceLeft} left
+                  {subMeta}
                 </p>
               </div>
             </div>
@@ -2597,13 +2587,13 @@ export const DayView = memo(function DayView({
 
                 <div className="ios-glass-tile rounded-[22px] p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-[#0B234A]/60 dark:text-sky-200/70">
-                    Today Progress
+                    Daily Average
                   </p>
                   <p className="tabular-nums mt-1 text-sm font-bold text-[#07142B] dark:text-white">
-                    {todayCompletedIds.length}/{todaySlots.length} slots
+                    {formatDuration(currentWeekTelemetry.avgDailyMins)}/day
                   </p>
                   <p className="tabular-nums text-[10.5px] text-[#0B234A]/65 dark:text-sky-200/70">
-                    {todayRemainingSlots.length} left today
+                    {currentWeekTelemetry.activeDaysCount}/7 days active
                   </p>
                 </div>
 

@@ -172,7 +172,76 @@ interface TimetableViewProps {
 
 const GRID_START_HOUR = 0;
 const GRID_END_HOUR = 24;
-const HOUR_HEIGHT = 48;
+const HOUR_HEIGHT = 60; // Exact 1px per minute for zero sub-pixel drift
+
+function formatGridHourLabel(hour: number): string {
+  const h = ((hour % 24) + 24) % 24;
+  if (h === 0) return '12 AM';
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return '12 PM';
+  return `${h - 12} PM`;
+}
+
+interface PositionedSlice {
+  slice: TimetableDaySlice;
+  lane: number;
+  laneCount: number;
+}
+
+/**
+ * Computes side-by-side column lanes using strict half-open interval overlap:
+ * [start, end) so a slot ending at 1:00 AM (60) and another starting at 1:00 AM (60)
+ * NEVER collide or shift.
+ */
+function layoutDaySlices(slices: TimetableDaySlice[]): PositionedSlice[] {
+  if (slices.length === 0) return [];
+  const sorted = [...slices].sort((a, b) => {
+    if (a.renderStartMin !== b.renderStartMin) return a.renderStartMin - b.renderStartMin;
+    return (b.renderEndMin - b.renderStartMin) - (a.renderEndMin - a.renderStartMin);
+  });
+
+  const results: PositionedSlice[] = [];
+  let cluster: TimetableDaySlice[] = [];
+  let clusterMaxEnd = -1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const laneEndMins: number[] = [];
+    const assigned: { slice: TimetableDaySlice; lane: number }[] = [];
+    for (const s of cluster) {
+      let lane = laneEndMins.findIndex((endMin) => endMin <= s.renderStartMin);
+      if (lane === -1) {
+        lane = laneEndMins.length;
+        laneEndMins.push(s.renderEndMin);
+      } else {
+        laneEndMins[lane] = s.renderEndMin;
+      }
+      assigned.push({ slice: s, lane });
+    }
+    const laneCount = Math.max(1, laneEndMins.length);
+    for (const item of assigned) {
+      results.push({ slice: item.slice, lane: item.lane, laneCount });
+    }
+    cluster = [];
+    clusterMaxEnd = -1;
+  };
+
+  for (const s of sorted) {
+    if (cluster.length === 0) {
+      cluster.push(s);
+      clusterMaxEnd = s.renderEndMin;
+    } else if (s.renderStartMin < clusterMaxEnd) {
+      cluster.push(s);
+      if (s.renderEndMin > clusterMaxEnd) clusterMaxEnd = s.renderEndMin;
+    } else {
+      flushCluster();
+      cluster.push(s);
+      clusterMaxEnd = s.renderEndMin;
+    }
+  }
+  flushCluster();
+  return results;
+}
 
 function getSliceNetMinutes(slice: TimetableDaySlice): number {
   const span = Math.max(0, slice.renderEndMin - slice.renderStartMin);
@@ -2155,16 +2224,24 @@ export const TimetableView = memo(function TimetableView({
                       {hours.slice(0, -1).map((hour, i) => (
                         <div
                           key={`hz-hr-${hour}`}
-                          style={{ top: `${i * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
-                          className="tabular-nums absolute left-0 right-0 pr-2 pt-1 text-right text-[10px] text-[#0B234A]/60 dark:text-sky-200/60"
+                          style={{ top: `${i * HOUR_HEIGHT}px` }}
+                          className={`tabular-nums absolute left-0 right-0 flex items-center justify-end gap-1 text-[10px] font-medium text-[#0B234A]/65 dark:text-sky-200/65 ${
+                            i === 0 ? 'translate-y-0 pt-0.5' : '-translate-y-1/2'
+                          }`}
                         >
-                          {String(hour).padStart(2, '0')}:00
+                          <span>{formatGridHourLabel(hour)}</span>
+                          <span aria-hidden="true" className="h-[1px] w-1.5 bg-[#0B234A]/20 dark:bg-sky-200/20" />
                         </div>
                       ))}
+                      <div className="tabular-nums absolute bottom-0 left-0 right-0 flex items-center justify-end gap-1 text-[10px] font-medium text-[#0B234A]/50 dark:text-sky-200/50">
+                        <span>12 AM</span>
+                        <span aria-hidden="true" className="h-[1px] w-1.5 bg-[#0B234A]/20 dark:bg-sky-200/20" />
+                      </div>
                     </div>
 
                     {weekDays.map((wd, colIdx) => {
                       const colSlices = filteredSlicesByDay[wd.day] ?? [];
+                      const positionedSlices = layoutDaySlices(colSlices);
                       const isGhostInThisCol = activeDrag && activeDrag.targetColIdx === colIdx;
                       const ghostSpillMins =
                         activeDrag &&
@@ -2184,17 +2261,17 @@ export const TimetableView = memo(function TimetableView({
                             <div
                               aria-hidden="true"
                               style={{
-                                top: `${Math.max(2, (activeDrag.targetStartMin / 60) * HOUR_HEIGHT + 1)}px`,
+                                top: `${(activeDrag.targetStartMin / 60) * HOUR_HEIGHT}px`,
                                 height: `${Math.max(
-                                  24,
+                                  12,
                                   ((Math.min(1440, activeDrag.targetStartMin + activeDrag.durMin) -
                                     activeDrag.targetStartMin) /
                                     60) *
                                     HOUR_HEIGHT -
-                                    2,
+                                    1,
                                 )}px`,
                               }}
-                              className={`pointer-events-none absolute left-1 right-1 z-30 scale-[1.03] overflow-hidden rounded-[16px] border-2 border-dashed border-cyan-400 py-1 px-2.5 shadow-2xl ${
+                              className={`pointer-events-none absolute left-1 right-1 z-30 scale-[1.02] overflow-hidden rounded-[14px] border-2 border-dashed border-cyan-400 py-0.5 px-2 shadow-2xl ${
                                 getSlotGlassClass(activeDrag.slot)
                               }`}
                             >
@@ -2206,10 +2283,10 @@ export const TimetableView = memo(function TimetableView({
                             <div
                               aria-hidden="true"
                               style={{
-                                top: '2px',
-                                height: `${Math.max(20, (ghostSpillMins / 60) * HOUR_HEIGHT - 2)}px`,
+                                top: '0px',
+                                height: `${Math.max(12, (ghostSpillMins / 60) * HOUR_HEIGHT - 1)}px`,
                               }}
-                              className={`pointer-events-none absolute left-1 right-1 z-30 overflow-hidden rounded-t-[6px] rounded-b-[16px] border-2 border-dashed border-cyan-400 py-1 px-2.5 opacity-90 shadow-xl ${
+                              className={`pointer-events-none absolute left-1 right-1 z-30 overflow-hidden rounded-t-[6px] rounded-b-[14px] border-2 border-dashed border-cyan-400 py-0.5 px-2 opacity-90 shadow-xl ${
                                 getSlotGlassClass(activeDrag.slot)
                               }`}
                             >
@@ -2219,12 +2296,17 @@ export const TimetableView = memo(function TimetableView({
                             </div>
                           )}
 
-                          {colSlices.map((slice) => {
+                          {positionedSlices.map(({ slice, lane, laneCount }) => {
                             const slot = slice.slot;
                             const startMin = slice.renderStartMin;
-                            const durMin = Math.max(25, slice.renderEndMin - slice.renderStartMin);
+                            const endMin = slice.renderEndMin;
+                            const rawDurMin = Math.max(1, endMin - startMin);
                             const topPx = ((startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                            const heightPx = (durMin / 60) * HOUR_HEIGHT;
+                            const exactHeightPx = (rawDurMin / 60) * HOUR_HEIGHT;
+                            // Reserve a crisp 1px seam at the end so back-to-back slots (e.g. ending 1 AM / starting 1 AM) never overlap
+                            const renderHeightPx = Math.max(12, exactHeightPx - 1);
+                            const leftPct = (lane / laneCount) * 100;
+                            const widthPct = 100 / laneCount;
                             const subj = getSlotVisualMeta(slot);
                             const school = isSchoolSlot(slot);
                             const accentHex = slot.accentColorOverride || subj.accentHex;
@@ -2232,17 +2314,18 @@ export const TimetableView = memo(function TimetableView({
                               dailyLogs[slice.originDateISO]?.completedSlotIds ?? []
                             ).includes(slot.id);
                             const hzTitleClampClass =
-                              heightPx >= 72 ? 'line-clamp-2 break-words' : 'truncate';
+                              renderHeightPx >= 72 ? 'line-clamp-2 break-words' : 'truncate';
                             const radiusClass = slice.isOvernightHead
-                              ? 'rounded-t-[16px] rounded-b-[6px] border-b-dashed'
+                              ? 'rounded-t-[14px] rounded-b-[4px] border-b-dashed'
                               : slice.isOvernightTail
-                                ? 'rounded-t-[6px] rounded-b-[16px] border-t-dashed'
-                                : 'rounded-[16px]';
+                                ? 'rounded-t-[4px] rounded-b-[14px] border-t-dashed'
+                                : 'rounded-[14px]';
 
                             const isPairedHover =
                               (slice.isOvernightHead || slice.isOvernightTail) &&
                               hoveredOvernightSlotId === slot.id;
                             const sliceNetMins = getSliceNetMinutes(slice);
+                            const tightSlot = renderHeightPx < 28;
 
                             return (
                               <div
@@ -2265,8 +2348,10 @@ export const TimetableView = memo(function TimetableView({
                                   }
                                 }}
                                 style={{
-                                  top: `${Math.max(2, topPx + 1)}px`,
-                                  height: `${Math.max(24, heightPx - 2)}px`,
+                                  top: `${topPx}px`,
+                                  height: `${renderHeightPx}px`,
+                                  left: laneCount > 1 ? `calc(${leftPct}% + 2px)` : '3px',
+                                  width: laneCount > 1 ? `calc(${widthPct}% - 4px)` : 'calc(100% - 6px)',
                                   backgroundImage:
                                     !school && slot.accentColorOverride
                                       ? `linear-gradient(142deg, ${accentHex}e8, ${accentHex})`
@@ -2280,7 +2365,9 @@ export const TimetableView = memo(function TimetableView({
                                   }
                                 }}
                                 onContextMenu={(e) => e.preventDefault()}
-                                className={`absolute left-1 right-1 flex cursor-pointer flex-col overflow-hidden ${radiusClass} py-1 pl-3 pr-1.5 text-left text-[#07142B] select-none transition-transform duration-100 active:scale-[0.98] dark:text-white ${
+                                className={`absolute flex cursor-pointer flex-col overflow-hidden ${radiusClass} ${
+                                  tightSlot ? 'justify-center py-0 pl-2.5 pr-1' : 'py-1 pl-3 pr-1.5'
+                                } text-left text-[#07142B] select-none transition-transform duration-100 active:scale-[0.98] dark:text-white ${
                                   getSlotGlassClass(slot)
                                 } ${
                                   isPairedHover
@@ -2290,15 +2377,17 @@ export const TimetableView = memo(function TimetableView({
                               >
                                 <span
                                   aria-hidden="true"
-                                  className={`absolute bottom-1.5 left-1 top-1.5 w-1 rounded-full ${subj.bar}`}
+                                  className={`absolute bottom-1 left-1 top-1 w-1 rounded-full ${subj.bar}`}
                                 />
                                 <div className="flex items-start justify-between gap-1">
                                   <p
-                                    className={`${hzTitleClampClass} text-[10.5px] font-bold leading-tight`}
+                                    className={`${hzTitleClampClass} ${
+                                      tightSlot ? 'text-[9.5px] leading-none' : 'text-[10.5px] leading-tight'
+                                    } font-bold`}
                                   >
                                     {slice.isOvernightTail ? `↳ ${slot.title}` : slot.title}
                                   </p>
-                                  {!slot.rescheduleLocked && !slice.isOvernightTail && (
+                                  {!tightSlot && !slot.rescheduleLocked && !slice.isOvernightTail && (
                                     <button
                                       type="button"
                                       data-no-tab-swipe="true"
@@ -2314,13 +2403,13 @@ export const TimetableView = memo(function TimetableView({
                                     </button>
                                   )}
                                 </div>
-                                {heightPx >= 36 && (
+                                {renderHeightPx >= 36 && (
                                   <p className="tabular-nums mt-0.5 truncate text-[9.5px] opacity-85">
                                     {slice.isOvernightTail
                                       ? `12:00 AM–${formatTime12h(slot.endTime)} (${formatDuration(sliceNetMins)}) · From ${slice.originDay}`
                                       : slice.isOvernightHead
                                         ? `${formatTime12h(slot.startTime)}–12:00 AM (${formatDuration(sliceNetMins)}) → ${slice.continuationDay}`
-                                        : `${slot.startTime}–${slot.endTime}`}
+                                        : `${formatTime12h(slot.startTime)}–${formatTime12h(slot.endTime)}`}
                                     {getSessionIntervalWindow(slot) ? ' · Brk' : ''}
                                     {isSlotDone ? ' · Done' : ''}
                                   </p>
@@ -2394,20 +2483,25 @@ export const TimetableView = memo(function TimetableView({
                     {hours.slice(0, -1).map((hour, i) => (
                       <div
                         key={hour}
-                        style={{ top: `${i * HOUR_HEIGHT}px`, height: `${HOUR_HEIGHT}px` }}
-                        className="tabular-nums absolute left-0 right-0 pr-2 pt-1 text-right text-[11px] text-[#0B234A]/60 dark:text-sky-200/60"
+                        style={{ top: `${i * HOUR_HEIGHT}px` }}
+                        className={`tabular-nums absolute left-0 right-0 flex items-center justify-end gap-1.5 text-[10.5px] font-medium text-[#0B234A]/65 dark:text-sky-200/65 ${
+                          i === 0 ? 'translate-y-0 pt-0.5' : '-translate-y-1/2'
+                        }`}
                       >
-                        {String(hour).padStart(2, '0')}:00
+                        <span>{formatGridHourLabel(hour)}</span>
+                        <span aria-hidden="true" className="h-[1px] w-1.5 bg-[#0B234A]/22 dark:bg-sky-200/22" />
                       </div>
                     ))}
-                    <div className="tabular-nums absolute bottom-0.5 left-0 right-0 pr-2 text-right text-[10px] text-[#0B234A]/50 dark:text-sky-200/50">
-                      24:00
+                    <div className="tabular-nums absolute bottom-0 left-0 right-0 flex items-center justify-end gap-1.5 text-[10px] font-medium text-[#0B234A]/50 dark:text-sky-200/50">
+                      <span>12 AM</span>
+                      <span aria-hidden="true" className="h-[1px] w-1.5 bg-[#0B234A]/22 dark:bg-sky-200/22" />
                     </div>
                   </div>
 
                   {weekDays.map((wd, colIdx) => {
                     const colSlots = filteredSlotsByDay[wd.day] ?? [];
                     const colSlices = filteredSlicesByDay[wd.day] ?? [];
+                    const positionedSlices = layoutDaySlices(colSlices);
                     const travelVisuals = computePhysicalTravelVisuals(colSlots, wd.day);
                     const isTodayCol = wd.isToday;
                     const isGhostInThisCol = activeDrag && activeDrag.targetColIdx === colIdx;
@@ -2493,9 +2587,10 @@ export const TimetableView = memo(function TimetableView({
                           const hasDragConflict = dragConflicts.length > 0;
                           const ghostExtEnd = activeDrag.targetStartMin + activeDrag.durMin;
                           const ghostClampedDur = Math.max(
-                            25,
+                            0,
                             Math.min(1440, ghostExtEnd) - activeDrag.targetStartMin,
                           );
+                          const ghostHeightPx = (ghostClampedDur / 60) * HOUR_HEIGHT;
                           const ghostStartStr = formatTime12h(minutesToHHMM(activeDrag.targetStartMin));
                           const ghostEndStr = formatTime12h(minutesToHHMM(ghostExtEnd));
                           const spansMidnightDrag = ghostExtEnd > 1440;
@@ -2503,10 +2598,10 @@ export const TimetableView = memo(function TimetableView({
                             <div
                               aria-hidden="true"
                               style={{
-                                top: `${Math.max(2, (activeDrag.targetStartMin / 60) * HOUR_HEIGHT + 1)}px`,
-                                height: `${Math.max(24, (ghostClampedDur / 60) * HOUR_HEIGHT - 2)}px`,
+                                top: `${(activeDrag.targetStartMin / 60) * HOUR_HEIGHT}px`,
+                                height: `${Math.max(12, ghostHeightPx - 1)}px`,
                               }}
-                              className={`pointer-events-none absolute left-1 right-1 z-30 scale-[1.03] -rotate-[0.8deg] overflow-visible rounded-[18px] border-2 border-dashed py-1.5 pl-3.5 pr-2 shadow-2xl transition-transform ${
+                              className={`pointer-events-none absolute left-1 right-1 z-30 scale-[1.03] -rotate-[0.8deg] overflow-visible rounded-[18px] border-2 border-dashed py-1 pl-3.5 pr-2 shadow-2xl transition-transform ${
                                 hasDragConflict
                                   ? 'animate-conflict-shake border-rose-500 bg-rose-500/20 dark:bg-rose-500/25'
                                   : `border-cyan-400 ${getSlotGlassClass(activeDrag.slot)}`
@@ -2526,18 +2621,20 @@ export const TimetableView = memo(function TimetableView({
                                   hasDragConflict ? 'bg-rose-500' : getSlotVisualMeta(activeDrag.slot).bar
                                 }`}
                               />
-                              <p className="truncate text-[11px] font-bold">
+                              <p className="truncate text-[11px] font-bold leading-tight">
                                 {activeDrag.slot.title}
                               </p>
-                              <p
-                                className={`tabular-nums truncate text-[10px] font-semibold ${
-                                  hasDragConflict
-                                    ? 'text-rose-700 dark:text-rose-200'
-                                    : 'text-cyan-700 dark:text-cyan-200'
-                                }`}
-                              >
-                                {ghostStartStr} – {ghostEndStr}{spansMidnightDrag ? ' (+1d)' : ''}
-                              </p>
+                              {ghostHeightPx >= 34 && (
+                                <p
+                                  className={`tabular-nums truncate text-[10px] font-semibold ${
+                                    hasDragConflict
+                                      ? 'text-rose-700 dark:text-rose-200'
+                                      : 'text-cyan-700 dark:text-cyan-200'
+                                  }`}
+                                >
+                                  {ghostStartStr} – {ghostEndStr}{spansMidnightDrag ? ' (+1d)' : ''}
+                                </p>
+                              )}
                             </div>
                           );
                         })()}
@@ -2547,55 +2644,67 @@ export const TimetableView = memo(function TimetableView({
                           <div
                             aria-hidden="true"
                             style={{
-                              top: '2px',
-                              height: `${Math.max(22, (ghostSpillMins / 60) * HOUR_HEIGHT - 2)}px`,
+                              top: '0px',
+                              height: `${Math.max(12, (ghostSpillMins / 60) * HOUR_HEIGHT - 1)}px`,
                             }}
-                            className={`pointer-events-none absolute left-1 right-1 z-30 overflow-hidden rounded-t-[6px] rounded-b-[18px] border-2 border-dashed border-cyan-400 py-1 pl-3 pr-2 opacity-90 shadow-xl ${
+                            className={`pointer-events-none absolute left-1 right-1 z-30 overflow-hidden rounded-t-[6px] rounded-b-[18px] border-2 border-dashed border-cyan-400 py-0.5 pl-3 pr-2 opacity-90 shadow-xl ${
                               getSlotGlassClass(activeDrag.slot)
                             }`}
                           >
-                            <p className="truncate text-[10.5px] font-bold">
+                            <p className="truncate text-[10.5px] font-bold leading-tight">
                               ↳ {activeDrag.slot.title}
                             </p>
-                            <p className="tabular-nums truncate text-[9.5px] font-semibold text-cyan-800 dark:text-cyan-200">
-                              12:00 AM – {formatTime12h(minutesToHHMM(ghostSpillMins))}
-                            </p>
+                            {(ghostSpillMins / 60) * HOUR_HEIGHT >= 32 && (
+                              <p className="tabular-nums truncate text-[9.5px] font-semibold text-cyan-800 dark:text-cyan-200">
+                                12:00 AM – {formatTime12h(minutesToHHMM(ghostSpillMins))}
+                              </p>
+                            )}
                           </div>
                         )}
 
                         {/* Ghost Deadline Need-To-Land Slots (#2) */}
-                        {(ghostSlotsByDay[wd.day] ?? []).map((g) => (
-                          <button
-                            key={`ghost-${g.session.id}`}
-                            type="button"
-                            onClick={() => {
-                              haptics.tap();
-                              onOpenPlannerForTask?.(g.task.id);
-                            }}
-                            style={{
-                              top: `${Math.max(2, (g.startMin / 60) * HOUR_HEIGHT + 1)}px`,
-                              height: `${Math.max(26, (g.durMin / 60) * HOUR_HEIGHT - 2)}px`,
-                            }}
-                            className="absolute left-1 right-1 z-[5] overflow-hidden rounded-[16px] border border-dashed border-amber-500/55 bg-amber-500/8 px-2 py-1 text-left opacity-80 transition-opacity hover:opacity-100 dark:border-amber-300/45 dark:bg-amber-400/10"
-                          >
-                            <p className="flex items-center gap-1 truncate text-[9.5px] font-bold text-amber-800 dark:text-amber-200">
-                              <CrystalGhostIcon className="h-3 w-3 shrink-0" />
-                              <span className="truncate">Ghost · {g.session.title}</span>
-                            </p>
-                            <p className="tabular-nums truncate text-[8.5px] font-medium text-amber-700/80 dark:text-amber-200/75">
-                              Before {formatShortDateISO(g.task.deadlineISO!)} · Tap to schedule
-                            </p>
-                          </button>
-                        ))}
+                        {(ghostSlotsByDay[wd.day] ?? []).map((g) => {
+                          const ghostDurPx = (g.durMin / 60) * HOUR_HEIGHT;
+                          return (
+                            <button
+                              key={`ghost-${g.session.id}`}
+                              type="button"
+                              onClick={() => {
+                                haptics.tap();
+                                onOpenPlannerForTask?.(g.task.id);
+                              }}
+                              style={{
+                                top: `${(g.startMin / 60) * HOUR_HEIGHT}px`,
+                                height: `${Math.max(12, ghostDurPx - 1)}px`,
+                              }}
+                              className="absolute left-1 right-1 z-[5] overflow-hidden rounded-[16px] border border-dashed border-amber-500/55 bg-amber-500/8 px-2 py-0.5 text-left opacity-80 transition-opacity hover:opacity-100 dark:border-amber-300/45 dark:bg-amber-400/10"
+                            >
+                              <p className="flex items-center gap-1 truncate text-[9.5px] font-bold leading-tight text-amber-800 dark:text-amber-200">
+                                <CrystalGhostIcon className="h-3 w-3 shrink-0" />
+                                <span className="truncate">Ghost · {g.session.title}</span>
+                              </p>
+                              {ghostDurPx >= 32 && (
+                                <p className="tabular-nums truncate text-[8.5px] font-medium text-amber-700/80 dark:text-amber-200/75">
+                                  Before {formatShortDateISO(g.task.deadlineISO!)} · Tap to schedule
+                                </p>
+                              )}
+                            </button>
+                          );
+                        })}
 
-                        {colSlices.map((slice) => {
+                        {positionedSlices.map(({ slice, lane, laneCount }) => {
                           const slot = slice.slot;
                           const startMin = slice.renderStartMin;
                           const endMin = slice.renderEndMin;
-                          const sliceDurMin = Math.max(25, endMin - startMin);
+                          const rawDurMin = Math.max(1, endMin - startMin);
                           const topPx = ((startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                          const heightPx = (sliceDurMin / 60) * HOUR_HEIGHT;
-                          const compact = sliceDurMin <= 45;
+                          const exactHeightPx = (rawDurMin / 60) * HOUR_HEIGHT;
+                          // Crisp 1px gap between back-to-back slots so e.g. ending 1 AM & starting 1 AM NEVER overlap
+                          const heightPx = Math.max(12, exactHeightPx - 1);
+                          const leftPct = (lane / laneCount) * 100;
+                          const widthPct = 100 / laneCount;
+                          const compact = rawDurMin <= 45;
+                          const tightSlot = heightPx < 28;
                           const subj = getSlotVisualMeta(slot);
                           const school = isSchoolSlot(slot);
                           const kindGlyph = getSessionIconGlyph(slot, studio);
@@ -2622,10 +2731,10 @@ export const TimetableView = memo(function TimetableView({
                                 : 'truncate';
                           const chkProgress = countChecklistProgress(slot.checklist);
                           const sliceRadiusClass = slice.isOvernightHead
-                            ? 'rounded-t-[18px] rounded-b-[6px] border-b-2 border-b-dashed'
+                            ? 'rounded-t-[16px] rounded-b-[4px] border-b-2 border-b-dashed'
                             : slice.isOvernightTail
-                              ? 'rounded-t-[6px] rounded-b-[18px] border-t-2 border-t-dashed'
-                              : 'rounded-[18px]';
+                              ? 'rounded-t-[4px] rounded-b-[16px] border-t-2 border-t-dashed'
+                              : 'rounded-[16px]';
 
                           // Ordered badges capped at 2 + overflow
                           const gridBadges: Array<{
@@ -2680,8 +2789,10 @@ export const TimetableView = memo(function TimetableView({
                                 }
                               }}
                               style={{
-                                top: `${Math.max(2, topPx + 1)}px`,
-                                height: `${Math.max(24, heightPx - 2)}px`,
+                                top: `${topPx}px`,
+                                height: `${heightPx}px`,
+                                left: laneCount > 1 ? `calc(${leftPct}% + 2px)` : '3px',
+                                width: laneCount > 1 ? `calc(${widthPct}% - 4px)` : 'calc(100% - 6px)',
                                 borderLeftWidth: '4px',
                                 borderLeftColor: accentHex,
                                 backgroundImage:
@@ -2690,7 +2801,9 @@ export const TimetableView = memo(function TimetableView({
                                     : undefined,
                                 WebkitTouchCallout: 'none',
                               }}
-                              className={`tactile-press absolute left-1 right-1 cursor-pointer select-none overflow-hidden ${sliceRadiusClass} py-1.5 pl-2.5 pr-1.5 text-left text-[#07142B] transition-opacity duration-150 dark:text-white ${
+                              className={`tactile-press absolute cursor-pointer select-none overflow-hidden ${sliceRadiusClass} ${
+                                tightSlot ? 'flex flex-col justify-center py-0 pl-2 pr-1' : 'py-1 pl-2.5 pr-1.5'
+                              } text-left text-[#07142B] transition-opacity duration-150 dark:text-white ${
                                 getSlotGlassClass(slot)
                               } ${
                                 isPairedHover
@@ -2708,7 +2821,9 @@ export const TimetableView = memo(function TimetableView({
                             >
                               <div className="flex items-start justify-between gap-1">
                                 <p
-                                  className={`${titleClampClass} text-[11px] font-bold leading-snug ${
+                                  className={`${titleClampClass} ${
+                                    tightSlot ? 'text-[9.5px] leading-none' : 'text-[11px] leading-snug'
+                                  } font-bold ${
                                     school ? subj.text : ''
                                   } ${isSlotDone ? 'line-through decoration-1 opacity-85' : ''}`}
                                 >
@@ -2798,7 +2913,7 @@ export const TimetableView = memo(function TimetableView({
                                   </p>
                                 )
                               )}
-                              {heightPx >= 52 && (() => {
+                              {heightPx >= 46 && (() => {
                                 const iv = getSessionIntervalWindow(slot);
                                 return (
                                   <p className="tabular-nums mt-0.5 truncate text-[10px] opacity-85">
@@ -2806,7 +2921,7 @@ export const TimetableView = memo(function TimetableView({
                                       ? `Same slot · From ${slice.originDay} ${formatTime12h(slot.startTime)}`
                                       : slice.isOvernightHead
                                         ? `Same slot → ${slice.continuationDay} 12:00 AM–${formatTime12h(slot.endTime)}`
-                                        : `${slot.startTime}–${slot.endTime}`}
+                                        : `${formatTime12h(slot.startTime)}–${formatTime12h(slot.endTime)}`}
                                     {iv && (studio?.showBreakIntervals ?? true)
                                       ? ` · Brk ${formatDuration(iv.durationMins)}`
                                       : ''}

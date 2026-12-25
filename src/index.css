@@ -125,14 +125,14 @@
   );
 }
 
-/* CSS 24h grid lines for TimetableView (replaces 168 DOM nodes with 1 GPU gradient) */
+/* CSS 24h grid lines for TimetableView (replaces 168 DOM nodes with 1 GPU gradient; 60px = exact 1px/min) */
 .timetable-grid-lines {
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
-    transparent 47px,
-    rgba(37, 99, 235, 0.10) 47px,
-    rgba(37, 99, 235, 0.10) 48px
+    transparent 59px,
+    rgba(37, 99, 235, 0.12) 59px,
+    rgba(37, 99, 235, 0.12) 60px
   );
 }
 
@@ -140,9 +140,9 @@
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0px,
-    transparent 47px,
-    rgba(125, 211, 252, 0.10) 47px,
-    rgba(125, 211, 252, 0.10) 48px
+    transparent 59px,
+    rgba(125, 211, 252, 0.12) 59px,
+    rgba(125, 211, 252, 0.12) 60px
   );
 }
 
