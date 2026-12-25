@@ -2303,8 +2303,8 @@ export const TimetableView = memo(function TimetableView({
                             const rawDurMin = Math.max(1, endMin - startMin);
                             const topPx = ((startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT;
                             const exactHeightPx = (rawDurMin / 60) * HOUR_HEIGHT;
-                            // Reserve a crisp 1px seam at the end so back-to-back slots (e.g. ending 1 AM / starting 1 AM) never overlap
-                            const renderHeightPx = Math.max(12, exactHeightPx - 1);
+                            // Reserve a crisp 2px breathing seam at the end so back-to-back capsules look airy and never overlap
+                            const renderHeightPx = Math.max(12, exactHeightPx - 2);
                             const leftPct = (lane / laneCount) * 100;
                             const widthPct = 100 / laneCount;
                             const subj = getSlotVisualMeta(slot);
@@ -2315,17 +2315,19 @@ export const TimetableView = memo(function TimetableView({
                             ).includes(slot.id);
                             const hzTitleClampClass =
                               renderHeightPx >= 72 ? 'line-clamp-2 break-words' : 'truncate';
+                            const tightSlot = renderHeightPx < 28;
                             const radiusClass = slice.isOvernightHead
-                              ? 'rounded-t-[14px] rounded-b-[4px] border-b-dashed'
+                              ? 'rounded-t-[20px] rounded-b-[7px] border-b-dashed'
                               : slice.isOvernightTail
-                                ? 'rounded-t-[4px] rounded-b-[14px] border-t-dashed'
-                                : 'rounded-[14px]';
+                                ? 'rounded-t-[7px] rounded-b-[20px] border-t-dashed'
+                                : tightSlot
+                                  ? 'rounded-full'
+                                  : 'rounded-[20px]';
 
                             const isPairedHover =
                               (slice.isOvernightHead || slice.isOvernightTail) &&
                               hoveredOvernightSlotId === slot.id;
                             const sliceNetMins = getSliceNetMinutes(slice);
-                            const tightSlot = renderHeightPx < 28;
 
                             return (
                               <div
@@ -2365,19 +2367,22 @@ export const TimetableView = memo(function TimetableView({
                                   }
                                 }}
                                 onContextMenu={(e) => e.preventDefault()}
-                                className={`absolute flex cursor-pointer flex-col overflow-hidden ${radiusClass} ${
-                                  tightSlot ? 'justify-center py-0 pl-2.5 pr-1' : 'py-1 pl-3 pr-1.5'
-                                } text-left text-[#07142B] select-none transition-transform duration-100 active:scale-[0.98] dark:text-white ${
+                                className={`timetable-fluid-slot group absolute flex cursor-pointer flex-col overflow-hidden ${radiusClass} ${
+                                  tightSlot ? 'justify-center py-0 pl-3 pr-1.5' : 'py-1.5 pl-3.5 pr-2'
+                                } text-left text-[#07142B] select-none dark:text-white ${
                                   getSlotGlassClass(slot)
                                 } ${
                                   isPairedHover
                                     ? 'ring-2 ring-cyan-400/90 shadow-lg dark:ring-cyan-300/90'
                                     : ''
-                                } ${isSlotDone ? 'opacity-65' : ''}`}
+                                } ${isSlotDone ? 'opacity-70 saturate-[0.78]' : ''}`}
                               >
                                 <span
                                   aria-hidden="true"
-                                  className={`absolute bottom-1 left-1 top-1 w-1 rounded-full ${subj.bar}`}
+                                  className={`absolute left-1.5 w-[3.5px] rounded-full shadow-sm ${
+                                    tightSlot ? 'bottom-1 top-1' : 'bottom-2 top-2'
+                                  } ${subj.bar}`}
+                                  style={!school && slot.accentColorOverride ? { backgroundColor: accentHex } : undefined}
                                 />
                                 <div className="flex items-start justify-between gap-1">
                                   <p
@@ -2699,8 +2704,8 @@ export const TimetableView = memo(function TimetableView({
                           const rawDurMin = Math.max(1, endMin - startMin);
                           const topPx = ((startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT;
                           const exactHeightPx = (rawDurMin / 60) * HOUR_HEIGHT;
-                          // Crisp 1px gap between back-to-back slots so e.g. ending 1 AM & starting 1 AM NEVER overlap
-                          const heightPx = Math.max(12, exactHeightPx - 1);
+                          // Crisp 2px breathing seam between back-to-back capsules so e.g. ending 1 AM & starting 1 AM look airy and NEVER overlap
+                          const heightPx = Math.max(12, exactHeightPx - 2);
                           const leftPct = (lane / laneCount) * 100;
                           const widthPct = 100 / laneCount;
                           const compact = rawDurMin <= 45;
@@ -2731,10 +2736,12 @@ export const TimetableView = memo(function TimetableView({
                                 : 'truncate';
                           const chkProgress = countChecklistProgress(slot.checklist);
                           const sliceRadiusClass = slice.isOvernightHead
-                            ? 'rounded-t-[16px] rounded-b-[4px] border-b-2 border-b-dashed'
+                            ? 'rounded-t-[22px] rounded-b-[8px] border-b-2 border-b-dashed'
                             : slice.isOvernightTail
-                              ? 'rounded-t-[4px] rounded-b-[16px] border-t-2 border-t-dashed'
-                              : 'rounded-[16px]';
+                              ? 'rounded-t-[8px] rounded-b-[22px] border-t-2 border-t-dashed'
+                              : tightSlot
+                                ? 'rounded-full'
+                                : 'rounded-[22px]';
 
                           // Ordered badges capped at 2 + overflow
                           const gridBadges: Array<{
@@ -2793,32 +2800,37 @@ export const TimetableView = memo(function TimetableView({
                                 height: `${heightPx}px`,
                                 left: laneCount > 1 ? `calc(${leftPct}% + 2px)` : '3px',
                                 width: laneCount > 1 ? `calc(${widthPct}% - 4px)` : 'calc(100% - 6px)',
-                                borderLeftWidth: '4px',
-                                borderLeftColor: accentHex,
                                 backgroundImage:
                                   !school && slot.accentColorOverride
-                                    ? `linear-gradient(142deg, ${accentHex}e8, ${accentHex})`
+                                    ? `linear-gradient(155deg, ${accentHex}dc, ${accentHex})`
                                     : undefined,
                                 WebkitTouchCallout: 'none',
                               }}
-                              className={`tactile-press absolute cursor-pointer select-none overflow-hidden ${sliceRadiusClass} ${
-                                tightSlot ? 'flex flex-col justify-center py-0 pl-2 pr-1' : 'py-1 pl-2.5 pr-1.5'
-                              } text-left text-[#07142B] transition-opacity duration-150 dark:text-white ${
+                              className={`timetable-fluid-slot group absolute cursor-pointer select-none overflow-hidden ${sliceRadiusClass} ${
+                                tightSlot ? 'flex flex-col justify-center py-0 pl-3 pr-2' : 'py-2 pl-4 pr-2.5'
+                              } text-left text-[#07142B] dark:text-white ${
                                 getSlotGlassClass(slot)
                               } ${
                                 isPairedHover
                                   ? 'ring-2 ring-cyan-400/90 shadow-lg dark:ring-cyan-300/90'
                                   : ''
-                              } ${slot.isRescueSlot ? 'border border-dashed border-rose-500/55' : ''} ${
+                              } ${slot.isRescueSlot ? 'border border-dashed border-rose-500/60' : ''} ${
                                 isBeingDragged
                                   ? 'border-dashed opacity-30'
                                   : isSlotDone
-                                    ? 'opacity-65'
+                                    ? 'opacity-72 saturate-[0.78]'
                                     : school
-                                      ? 'opacity-90 saturate-75'
+                                      ? 'opacity-92 saturate-[0.82]'
                                       : 'opacity-100'
                               }`}
                             >
+                              <span
+                                aria-hidden="true"
+                                className={`absolute left-2 w-[3.5px] rounded-full shadow-sm ${
+                                  tightSlot ? 'bottom-1 top-1' : 'bottom-2.5 top-2.5'
+                                } ${subj.bar}`}
+                                style={!school && slot.accentColorOverride ? { backgroundColor: accentHex } : undefined}
+                              />
                               <div className="flex items-start justify-between gap-1">
                                 <p
                                   className={`${titleClampClass} ${
@@ -2916,19 +2928,26 @@ export const TimetableView = memo(function TimetableView({
                               {heightPx >= 46 && (() => {
                                 const iv = getSessionIntervalWindow(slot);
                                 return (
-                                  <p className="tabular-nums mt-0.5 truncate text-[10px] opacity-85">
-                                    {slice.isOvernightTail
-                                      ? `Same slot · From ${slice.originDay} ${formatTime12h(slot.startTime)}`
-                                      : slice.isOvernightHead
-                                        ? `Same slot → ${slice.continuationDay} 12:00 AM–${formatTime12h(slot.endTime)}`
-                                        : `${formatTime12h(slot.startTime)}–${formatTime12h(slot.endTime)}`}
-                                    {iv && (studio?.showBreakIntervals ?? true)
-                                      ? ` · Brk ${formatDuration(iv.durationMins)}`
-                                      : ''}
-                                    {chkProgress.total > 0
-                                      ? ` · ${chkProgress.done}/${chkProgress.total} done`
-                                      : ''}
-                                  </p>
+                                  <div className="mt-0.5 flex items-center justify-between gap-1">
+                                    <p className="tabular-nums truncate text-[9.5px] font-semibold tracking-[-0.01em] opacity-80">
+                                      {slice.isOvernightTail
+                                        ? `From ${slice.originDay} ${formatTime12h(slot.startTime)}`
+                                        : slice.isOvernightHead
+                                          ? `→ ${slice.continuationDay} ${formatTime12h(slot.endTime)}`
+                                          : `${formatTime12h(slot.startTime)}–${formatTime12h(slot.endTime)}`}
+                                      {iv && (studio?.showBreakIntervals ?? true)
+                                        ? ` · Brk ${formatDuration(iv.durationMins)}`
+                                        : ''}
+                                      {chkProgress.total > 0
+                                        ? ` · ${chkProgress.done}/${chkProgress.total}`
+                                        : ''}
+                                    </p>
+                                    {heightPx >= 72 && !slice.isOvernightHead && !slice.isOvernightTail && (
+                                      <span className="tabular-nums shrink-0 rounded-full bg-white/45 px-1.5 py-0.5 text-[8.5px] font-bold opacity-85 dark:bg-black/25">
+                                        {formatDuration(sliceNetMins)}
+                                      </span>
+                                    )}
+                                  </div>
                                 );
                               })()}
                               {(studio?.showBreakIntervals ?? true) && (() => {

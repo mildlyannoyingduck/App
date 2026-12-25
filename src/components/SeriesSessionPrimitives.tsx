@@ -1,3 +1,4 @@
+import pkg from '../../package.json';
 import {
   CalendarClock,
   Check,
@@ -985,7 +986,7 @@ export function SeriesShareCardModal({
 
     ctx.fillStyle = 'rgba(255,255,255,0.68)';
     ctx.font = '18px sans-serif';
-    ctx.fillText(`Completed ${new Date().toLocaleDateString()} · This Week v8.0.0`, 56, 470);
+    ctx.fillText(`Completed ${new Date().toLocaleDateString()} · This Week v${pkg.version}`, 56, 470);
 
     const url = canvas.toDataURL('image/png');
     const a = document.createElement('a');

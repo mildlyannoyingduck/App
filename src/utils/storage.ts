@@ -1,11 +1,11 @@
-import bakedBackup20261222 from '../data/bakedBackup20261222.json';
-import { buildCleanDefaultClassSlots, resolveSlotSessionKind } from '../data/previewData';
+import { resolveSlotSessionKind } from '../data/previewData';
 import {
   AppearanceStudioConfig,
   DayCompletionLog,
   FridayAnchor,
   FridayWeekMode,
   FridayWeekOverrides,
+  ManagedClassEntry,
   MissedLessonItem,
   PaperEntry,
   ProgressionState,
@@ -15,7 +15,6 @@ import {
   TimetableSlot,
   WealthState,
 } from '../types';
-import { getTodayISO } from './dateUtils';
 import { loadCachedExchangeRate } from './exchangeRate';
 import {
   createDefaultProgressionState,
@@ -48,7 +47,8 @@ const KEYS = {
   unifiedSessionsV503: 'thisweek_unified_sessions_v503',
   seriesTemplates: 'thisweek_series_templates_v599',
   wealth: 'thisweek_wealth_v8',
-  bakedSeed20261222: 'thisweek_baked_seed_20261222_v1',
+  managedClasses: 'thisweek_managed_classes_v1',
+  savedTutors: 'thisweek_saved_tutors_v1',
 };
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -454,11 +454,10 @@ export function loadSlots(): TimetableSlot[] {
   try {
     const seeded = window.localStorage.getItem(KEYS.scheduleSeededV222);
     if (!seeded) {
-      const cleanSlots = buildCleanDefaultClassSlots(getTodayISO());
       window.localStorage.setItem(KEYS.scheduleSeededV222, '1');
       window.localStorage.setItem(KEYS.commutePatchV223, '1');
-      safeWrite(KEYS.slots, cleanSlots);
-      return cleanSlots;
+      safeWrite(KEYS.slots, []);
+      return [];
     }
 
     const stored = safeReadArray<TimetableSlot>(KEYS.slots, []);
@@ -820,6 +819,28 @@ export function saveWealthState(wealth: WealthState): void {
   safeWrite(KEYS.wealth, wealth);
 }
 
+export function loadManagedClasses(): ManagedClassEntry[] {
+  return safeReadArray<ManagedClassEntry>(KEYS.managedClasses, []).filter(
+    (entry): entry is ManagedClassEntry =>
+      Boolean(entry && typeof entry === 'object' && typeof entry.id === 'string' && Array.isArray(entry.fixtures)),
+  );
+}
+
+export function saveManagedClasses(entries: ManagedClassEntry[]): void {
+  safeWrite(KEYS.managedClasses, entries);
+}
+
+export function loadSavedTutors(): string[] {
+  return safeReadArray<string>(KEYS.savedTutors, [])
+    .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+    .map((t) => t.trim());
+}
+
+export function saveSavedTutors(tutors: string[]): void {
+  const unique = Array.from(new Set(tutors.map((t) => t.trim()).filter(Boolean)));
+  safeWrite(KEYS.savedTutors, unique);
+}
+
 export interface ThisWeekBackupData {
   slots: TimetableSlot[];
   fridayAnchor: FridayAnchor;
@@ -836,6 +857,8 @@ export interface ThisWeekBackupData {
   wealth?: WealthState;
   studio?: AppearanceStudioConfig;
   seriesTemplates?: SeriesTemplate[];
+  managedClasses?: ManagedClassEntry[];
+  savedTutors?: string[];
 }
 
 export interface ThisWeekBackupBundle {
@@ -866,6 +889,8 @@ export function buildVaultSnapshot(custom?: Partial<ThisWeekBackupData>): ThisWe
       wealth: custom?.wealth ?? loadWealthState() ?? undefined,
       studio: custom?.studio ?? loadStudioConfig(),
       seriesTemplates: custom?.seriesTemplates ?? loadSeriesTemplates(),
+      managedClasses: custom?.managedClasses ?? loadManagedClasses(),
+      savedTutors: custom?.savedTutors ?? loadSavedTutors(),
     },
   };
 }
@@ -954,6 +979,8 @@ export function parseVaultBundleWithReport(rawJson: string): ParsedVaultReport |
             ? { ...DEFAULT_STUDIO_CONFIG, ...d.studio }
             : DEFAULT_STUDIO_CONFIG,
         seriesTemplates: Array.isArray(d.seriesTemplates) ? d.seriesTemplates : [],
+        managedClasses: Array.isArray(d.managedClasses) ? d.managedClasses : [],
+        savedTutors: Array.isArray(d.savedTutors) ? d.savedTutors : [],
       },
     };
     const parsedProg = bundle.data.progression ?? defProg;
@@ -1033,30 +1060,8 @@ export function applyVaultBundle(bundle: ThisWeekBackupBundle): void {
   if (data.wealth) saveWealthState(data.wealth);
   if (data.studio) saveStudioConfig(data.studio);
   if (Array.isArray(data.seriesTemplates)) saveSeriesTemplates(data.seriesTemplates);
-}
-
-/**
- * Seeds the baked 2026-12-22 cleaned schedule snapshot verbatim once so the app
- * opens immediately ready to use (works offline and inside WebView/APK).
- * Subsequent user edits persist normally and are never overwritten.
- */
-export function ensureBakedBackupSeeded(): boolean {
-  try {
-    if (typeof window === 'undefined' || !window.localStorage) return false;
-    if (window.localStorage.getItem(KEYS.bakedSeed20261222) === '1') return false;
-    const bundle = bakedBackup20261222 as unknown as ThisWeekBackupBundle;
-    if (!bundle || bundle.app !== 'ThisWeek' || !bundle.data || !Array.isArray(bundle.data.slots)) {
-      return false;
-    }
-    applyVaultBundle(bundle);
-    window.localStorage.setItem(KEYS.legacyRevCleanedV501, '1');
-    window.localStorage.setItem(KEYS.unifiedSessionsV503, '1');
-    window.localStorage.setItem(KEYS.fridayAnchorLocked20261123, '1');
-    window.localStorage.setItem(KEYS.bakedSeed20261222, '1');
-    return true;
-  } catch {
-    return false;
-  }
+  if (Array.isArray(data.managedClasses)) saveManagedClasses(data.managedClasses);
+  if (Array.isArray(data.savedTutors)) saveSavedTutors(data.savedTutors);
 }
 
 export function importVaultJson(rawJson: string): ThisWeekBackupBundle | null {
@@ -1069,13 +1074,13 @@ export function importVaultJson(rawJson: string): ThisWeekBackupBundle | null {
 export function hasAnySavedLocalData(): boolean {
   try {
     return Boolean(
-      window.localStorage.getItem(KEYS.scheduleSeededV222) ||
-        window.localStorage.getItem(KEYS.slots) ||
+      window.localStorage.getItem(KEYS.slots) ||
         window.localStorage.getItem(KEYS.tasks) ||
         window.localStorage.getItem(KEYS.papers) ||
         window.localStorage.getItem(KEYS.missed) ||
         window.localStorage.getItem(KEYS.dailyLogs) ||
         window.localStorage.getItem(KEYS.unitCovered) ||
+        window.localStorage.getItem(KEYS.managedClasses) ||
         window.localStorage.getItem(KEYS.progression) ||
         window.localStorage.getItem(KEYS.wealth),
     );

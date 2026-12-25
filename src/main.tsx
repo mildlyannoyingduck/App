@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import {
-  ensureBakedBackupSeeded,
   loadCalmBackdrop,
   loadGlassTransparency,
   loadThemeDark,
@@ -105,9 +104,8 @@ class StartupErrorBoundary extends Component<{ children: ReactNode }, BoundarySt
   }
 }
 
-// Seed baked schedule snapshot once and apply theme/transparency before Frame 0
+// Apply theme/transparency before Frame 0
 try {
-  ensureBakedBackupSeeded();
   const initialDark = loadThemeDark();
   document.documentElement.classList.toggle('dark', initialDark);
   document.documentElement.style.colorScheme = initialDark ? 'dark' : 'light';

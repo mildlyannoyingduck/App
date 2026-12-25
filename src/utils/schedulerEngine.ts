@@ -1463,13 +1463,13 @@ export function suggestMultiDaySeriesSlots(options: {
       // so busy early weeks never push sessions into a late deadline pile-up!
       const weekCapPenalty =
         maxSessionsPerWeek !== undefined && weekLoad >= maxSessionsPerWeek ? -1800 : 0;
-      const weekBalancePenalty = -weekLoad * 95;
+      const weekBalancePenalty = -weekLoad * 180;
       const combinedDayHours =
         ((existingMinsByDate[dateISO] ?? 0) + (addedMinsByDate[dateISO] ?? 0)) / 60;
-      const combinedLoadBalancePenalty = -combinedDayHours * 18;
+      const combinedLoadBalancePenalty = -combinedDayHours * 42;
       const exactMatchBonus = isInsideBucket ? 400 : 0;
       const uncappedDriftPenalty = -distDaysFromTarget * (isExplicitFreq ? 120 : 85);
-      const dayLoadBalancePenalty = -dateLoad * 1200;
+      const dayLoadBalancePenalty = -dateLoad * 5000;
 
       const dateTag = dateISO === todayISO ? 'Today' : `${day} ${formatShortDateISO(dateISO)}`;
       for (const cand of dayCands) {
@@ -1482,7 +1482,7 @@ export function suggestMultiDaySeriesSlots(options: {
         const underDayCap = dateLoad < maxAllowedPerDay;
         const gapBalancePenalty =
           !isExplicitFreq && i > 0 && prevPickedDate && isStrictlyAfterDate
-            ? -Math.abs(Math.max(0, diffDaysISO(prevPickedDate, dateISO)) - idealGapDays) * 35
+            ? -Math.abs(Math.max(0, diffDaysISO(prevPickedDate, dateISO)) - idealGapDays) * 45
             : 0;
 
         // Strip out findDayCandidates' recency term when pacing evenly so Day 0 and Day 29 play fair
@@ -1498,7 +1498,7 @@ export function suggestMultiDaySeriesSlots(options: {
           gapBalancePenalty +
           weekCapPenalty +
           sibPenalty +
-          (isStrictlyAfterDate ? 40 : isSameDayAfterPrev ? 5 : -2000);
+          (isStrictlyAfterDate ? 60 : isSameDayAfterPrev ? 0 : -2000);
 
         const entry: ScoredEntry = {
           id: `series-d${seriesDayIdx}-${dateISO}-${cand.startMin}-${Date.now()}`,
@@ -1540,24 +1540,36 @@ export function suggestMultiDaySeriesSlots(options: {
       });
     }
 
-    // Prefer fresh (1/day) slot inside the session's proportional bucket first,
-    // then balanced multi-slot inside the bucket, then ±1d neighbor, then closest monotonic day.
+    // Strict anti-clustering level-filling hierarchy:
+    // 1. Always pick a FRESH (0 added sessions) day before ever doubling up ANY day:
+    //    ideal bucket -> ±2d neighbor -> any monotonic day in horizon.
+    // 2. Only when every eligible day already has a session (e.g. more sessions than days),
+    //    fill strictly by lowest countByDate level first (so every day gets 2 before any day gets 3).
+    const pickLeastLoaded = (entries: ScoredEntry[]): ScoredEntry[] => {
+      if (entries.length === 0) return entries;
+      const minLoad = entries.reduce(
+        (min, e) => Math.min(min, e.dateISO ? (countByDate[e.dateISO] ?? 0) : 0),
+        Number.POSITIVE_INFINITY,
+      );
+      return entries.filter((e) => (e.dateISO ? (countByDate[e.dateISO] ?? 0) : 0) === minLoad);
+    };
+
     const pool =
       inBucketFresh.length > 0
         ? inBucketFresh
-        : inBucketBalanced.length > 0
-          ? inBucketBalanced
-          : nearBucketFresh.length > 0
-            ? nearBucketFresh
-            : nearBucketBalanced.length > 0
-              ? nearBucketBalanced
-              : orderedFresh.length > 0
-                ? orderedFresh
+        : nearBucketFresh.length > 0
+          ? nearBucketFresh
+          : orderedFresh.length > 0
+            ? orderedFresh
+            : inBucketBalanced.length > 0
+              ? pickLeastLoaded(inBucketBalanced)
+              : nearBucketBalanced.length > 0
+                ? pickLeastLoaded(nearBucketBalanced)
                 : orderedBalanced.length > 0
-                  ? orderedBalanced
+                  ? pickLeastLoaded(orderedBalanced)
                   : orderedCands.length > 0
-                    ? orderedCands
-                    : allCands;
+                    ? pickLeastLoaded(orderedCands)
+                    : pickLeastLoaded(allCands);
     pool.sort((a, b) => b._score - a._score);
     const best = pool[0];
     if (!best) break;

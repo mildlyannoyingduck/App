@@ -417,7 +417,7 @@ export function CrystalSheet({
       {/* Sibling scrim layer so modal panel never lives inside an opacity < 1 stacking context */}
       <div
         aria-hidden="true"
-        className={`${isClosing ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in'} fixed inset-0 touch-none ${scrimClassName}`}
+        className={`${isClosing ? 'animate-scrim-out pointer-events-none' : 'animate-scrim-in'} fixed inset-0 touch-none backdrop-blur-[6px] ${scrimClassName}`}
         onClick={() => {
           if (!isClosing) {
             haptics.tick();
@@ -427,7 +427,7 @@ export function CrystalSheet({
       />
       <div
         ref={panelRef}
-        className={`${isClosing ? 'animate-sheet-out' : 'animate-sheet-in'} ios-glass-modal ios-glass-prism-rim relative z-10 flex max-h-[86dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[32px] text-[#07142B] [isolation:isolate] dark:text-white sm:max-h-[88dvh] sm:rounded-[34px]`}
+        className={`${isClosing ? 'animate-sheet-out' : 'animate-sheet-in'} ios-glass-modal ios-glass-prism-rim relative z-10 flex max-h-[86dvh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-t-[36px] text-[#07142B] [isolation:isolate] dark:text-white sm:max-h-[88dvh] sm:rounded-[38px]`}
       >
         <div
           onTouchStart={handleTouchStart}

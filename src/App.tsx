@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { AppearanceSheet } from './components/AppearanceSheet';
+import { AriaAssistantSheet } from './components/AriaAssistantSheet';
 import { AutoPlanDaySheet } from './components/AutoPlanDaySheet';
 import { BottomNav } from './components/BottomNav';
 import { BounceBackSheet } from './components/BounceBackSheet';
@@ -65,6 +66,7 @@ import {
   FridayWeekMode,
   FridayWeekOverrides,
   LuxuryMarketplaceItem,
+  ManagedClassEntry,
   MissedLessonItem,
   NativePermissionStatus,
   PaperEntry,
@@ -87,6 +89,7 @@ import {
   VehicleCatalogItem,
   WealthState,
 } from './types';
+import { AriaAction, AriaAppSnapshot } from './utils/ariaAssistantEngine';
 import { AutoPlanDraftBlock } from './utils/autoPlanDay';
 import {
   collectChecklistLeafStates,
@@ -163,10 +166,12 @@ import {
   loadFridayAnchor,
   loadFridayOverrides,
   loadGlassTransparency,
+  loadManagedClasses,
   loadManualLockUntil,
   loadMissedLessons,
   loadPapers,
   loadProgressionState,
+  loadSavedTutors,
   loadSeriesTemplates,
   loadSlots,
   loadStudioConfig,
@@ -182,10 +187,12 @@ import {
   saveFridayAnchor,
   saveFridayOverrides,
   saveGlassTransparency,
+  saveManagedClasses,
   saveManualLockUntil,
   saveMissedLessons,
   savePapers,
   saveProgressionState,
+  saveSavedTutors,
   saveSeriesTemplates,
   saveSlots,
   saveStudioConfig,
@@ -426,6 +433,11 @@ export default function App() {
   const [undoToastLabel, setUndoToastLabel] = useState<string | null>(null);
   const undoTimerRef = useRef<number | null>(null);
   const [userTemplates, setUserTemplates] = useState<SeriesTemplate[]>(() => loadSeriesTemplates());
+  const [managedClasses, setManagedClasses] = useState<ManagedClassEntry[]>(() =>
+    loadManagedClasses(),
+  );
+  const [savedTutors, setSavedTutors] = useState<string[]>(() => loadSavedTutors());
+  const [ariaOpen, setAriaOpen] = useState<boolean>(false);
   const [liveFocusSlotId, setLiveFocusSlotId] = useState<string | null>(null);
   const [slotPickerState, setSlotPickerState] = useState<{
     payload: SmartSlotPickerPayload;
@@ -1056,6 +1068,14 @@ export default function App() {
     saveSeriesTemplates(userTemplates);
   }, [userTemplates]);
 
+  useEffect(() => {
+    saveManagedClasses(managedClasses);
+  }, [managedClasses]);
+
+  useEffect(() => {
+    saveSavedTutors(savedTutors);
+  }, [savedTutors]);
+
   const pushUndo = useCallback((label: string) => {
     const entry = createUndoEntry(label, {
       slots: slotsRef.current,
@@ -1172,6 +1192,8 @@ export default function App() {
       if (resolvedProgression) setProgression(resolvedProgression);
       setWealth(resolvedWealth);
       if (d.studio) setStudio(d.studio);
+      if (Array.isArray(d.managedClasses)) setManagedClasses(d.managedClasses);
+      if (Array.isArray(d.savedTutors)) setSavedTutors(d.savedTutors);
       recurringCheckedDateRef.current = '';
       setRecurrenceTrigger((v) => v + 1);
       return summary;
@@ -2000,6 +2022,8 @@ export default function App() {
         progression,
         wealth,
         studio,
+        managedClasses,
+        savedTutors,
       }),
     [
       slots,
@@ -2016,6 +2040,8 @@ export default function App() {
       progression,
       wealth,
       studio,
+      managedClasses,
+      savedTutors,
     ],
   );
 
@@ -2833,7 +2859,7 @@ export default function App() {
   const handleApproveReviseLoop = useCallback(
     (
       classSlot: TimetableSlot,
-      stages: Record<RevisionStage, SlotSuggestion>,
+      stages: Partial<Record<RevisionStage, SlotSuggestion>>,
     ) => {
       const resolver = fridayAnchorRef.current
         ? { anchor: fridayAnchorRef.current, overrides: fridayOverridesRef.current }
@@ -2888,9 +2914,16 @@ export default function App() {
         r4: 'Day +6 · Pre-Class Lock synthesis',
       };
 
-      const stageOrder: RevisionStage[] = ['r1', 'r2', 'r3', 'r4'];
+      const stageOrder: RevisionStage[] = (['r1', 'r2', 'r3', 'r4'] as RevisionStage[]).filter(
+        (st) => Boolean(stages[st]),
+      );
+      if (stageOrder.length === 0) {
+        setReviseLoopClassSlot(null);
+        return;
+      }
+
       const newReviseSlots: TimetableSlot[] = stageOrder.map((stage, idx) => {
-        const sug = stages[stage];
+        const sug = stages[stage]!;
         const sugDateValid =
           Boolean(sug.dateISO) &&
           getDayOfWeek(parseISODateLocal(sug.dateISO!)) === sug.day &&
@@ -2935,11 +2968,12 @@ export default function App() {
         };
       });
 
+      const passCount = newReviseSlots.length;
       const totalMins = newReviseSlots.reduce(
         (sum, s) => sum + (s.plannedDurationMins ?? 40),
         0,
       );
-      const avgSessionMins = Math.max(15, Math.round(totalMins / 4));
+      const avgSessionMins = Math.max(15, Math.round(totalMins / Math.max(1, passCount)));
 
       setSlots((prev) => [
         ...prev.filter((s) => {
@@ -2966,7 +3000,7 @@ export default function App() {
           subject: classSlot.subject,
           unitId: classSlot.unitId,
           kind: 'revision-loop',
-          plannedDays: 4,
+          plannedDays: passCount,
           sourceClassSlotId: classSlot.id,
           sourceClassTitle: classSlot.title,
           defaultSessionMins: avgSessionMins,
@@ -2978,7 +3012,7 @@ export default function App() {
           occurrenceIndex: nextOcc,
           importance: 'medium',
           checklist: [],
-          notes: `1-Week 4-Pass Recall (${formatShortDateISO(cycleStartISO)}–${formatShortDateISO(cycleEndISO)}) linked to ${classSlot.day} ${classSlot.title}`,
+          notes: `1-Week ${passCount}-Pass Recall (${formatShortDateISO(cycleStartISO)}–${formatShortDateISO(cycleEndISO)}) linked to ${classSlot.day} ${classSlot.title}`,
           status: 'active',
           order: tasksRef.current.length,
           createdAtISO: liveTodayISO,
@@ -2992,13 +3026,13 @@ export default function App() {
               ? {
                   ...t,
                   title: `${classSlot.title} · Recall Cadence${(existingLoop.occurrenceIndex ?? 1) > 1 ? ` #${existingLoop.occurrenceIndex}` : ''}`,
-                  plannedDays: 4,
+                  plannedDays: passCount,
                   defaultSessionMins: avgSessionMins,
                   targetMinutes: totalMins,
                   cycleWeekISO: cycleStartISO,
                   deadlineISO: cycleEndISO,
                   recurrencePattern: existingLoop.recurrencePattern ?? loopRecurrence,
-                  notes: `1-Week 4-Pass Recall (${formatShortDateISO(cycleStartISO)}–${formatShortDateISO(cycleEndISO)}) linked to ${classSlot.day} ${classSlot.title}`,
+                  notes: `1-Week ${passCount}-Pass Recall (${formatShortDateISO(cycleStartISO)}–${formatShortDateISO(cycleEndISO)}) linked to ${classSlot.day} ${classSlot.title}`,
                 }
               : t,
           ),
@@ -3181,7 +3215,7 @@ export default function App() {
             (s) =>
               (sug.targetSessionId && s.id === sug.targetSessionId) ||
               (s.linkedTaskId === task.id &&
-                s.isUnscheduled &&
+                !s.isCompleted &&
                 (s.seriesOrder === dayNum || s.seriesDayIndex === dayNum)),
           );
           if (existingIdx >= 0) {
@@ -3253,6 +3287,34 @@ export default function App() {
       }),
     );
   }, []);
+
+  const handleUnscheduleSlots = useCallback(
+    (slotIds: string[]) => {
+      if (slotIds.length === 0) return;
+      const idSet = new Set(slotIds);
+      pushUndo(`Unscheduled ${slotIds.length} session${slotIds.length === 1 ? '' : 's'}`);
+      setSlots((prev) =>
+        prev.map((s) => {
+          if (!idSet.has(s.id)) return s;
+          const dur = Math.max(
+            15,
+            s.plannedDurationMins ?? getEffectiveDurationMinutes(s),
+          );
+          return {
+            ...s,
+            isUnscheduled: true,
+            specificDateISO: undefined,
+            plannedDurationMins: dur,
+          };
+        }),
+      );
+      showLeagueBanner(
+        `Moved ${slotIds.length} session${slotIds.length === 1 ? '' : 's'} to queue`,
+        'promo',
+      );
+    },
+    [pushUndo, showLeagueBanner],
+  );
 
   const handleToggleQueuedSessionComplete = useCallback(
     (slotId: string) => {
@@ -5244,6 +5306,460 @@ export default function App() {
     [liveTodayISO, openPlannerTask, pushUndo, showLeagueBanner],
   );
 
+  // Managed Classes & Saved Tutors handlers (Tasks -> Classes)
+  const syncClassFixturesToSlots = useCallback(
+    (entry: ManagedClassEntry): { entry: ManagedClassEntry; createdSlots: TimetableSlot[] } => {
+      const oldLinkedSet = new Set(entry.linkedSlotIds ?? []);
+      const newLinkedIds: string[] = [];
+      const newSlots: TimetableSlot[] = entry.fixtures.map((fix, idx) => {
+        const sid = `cls-managed-${entry.id}-${fix.id}`;
+        newLinkedIds.push(sid);
+        const dur = Math.max(15, getDurationMinutes(fix.startTime, fix.endTime));
+        return {
+          id: sid,
+          day: fix.day,
+          startTime: fix.startTime,
+          endTime: fix.endTime,
+          category: 'class',
+          sessionKind: 'live',
+          subject: entry.subject,
+          classPresetId: entry.classPresetId,
+          title: entry.title,
+          subtitle: `${entry.tutorName} · ${fix.mode === 'physical' ? 'Physical' : 'Online'} (${idx + 1}/${entry.fixtures.length})`,
+          autoBlock: entry.autoBlock ?? true,
+          mode: fix.mode,
+          travelBeforeMins: fix.mode === 'physical' ? (fix.travelBeforeMins ?? 60) : 0,
+          travelAfterMins: fix.mode === 'physical' ? (fix.travelAfterMins ?? 60) : 0,
+          plannedDurationMins: dur,
+          weekPattern: 'every',
+        };
+      });
+      setSlots((prev) => [
+        ...prev.filter((s) => !oldLinkedSet.has(s.id) && !newLinkedIds.includes(s.id)),
+        ...newSlots,
+      ]);
+      return {
+        entry: { ...entry, linkedSlotIds: newLinkedIds },
+        createdSlots: newSlots,
+      };
+    },
+    [],
+  );
+
+  const handleAddSavedTutor = useCallback((name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setSavedTutors((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+  }, []);
+
+  const handleDeleteSavedTutor = useCallback((name: string) => {
+    setSavedTutors((prev) => prev.filter((t) => t !== name));
+  }, []);
+
+  const handleAddManagedClass = useCallback(
+    (entry: ManagedClassEntry, syncToTimetable: boolean, openReviseAfterSave = false) => {
+      pushUndo(`Added class ${entry.title}`);
+      const shouldSync = syncToTimetable || openReviseAfterSave;
+      const res = shouldSync
+        ? syncClassFixturesToSlots(entry)
+        : { entry, createdSlots: [] as TimetableSlot[] };
+      setManagedClasses((prev) => [res.entry, ...prev]);
+      showLeagueBanner(
+        shouldSync ? `${entry.title} added & synced` : `${entry.title} saved`,
+        'win',
+        `${entry.fixtures.length} fixture${entry.fixtures.length === 1 ? '' : 's'} · ${entry.tutorName}`,
+      );
+      if (openReviseAfterSave && res.createdSlots.length > 0) {
+        setReviseLoopClassSlot(res.createdSlots[0]);
+      }
+    },
+    [pushUndo, showLeagueBanner, syncClassFixturesToSlots],
+  );
+
+  const handleUpdateManagedClass = useCallback(
+    (entry: ManagedClassEntry, syncToTimetable: boolean, openReviseAfterSave = false) => {
+      pushUndo(`Updated class ${entry.title}`);
+      const shouldSync = syncToTimetable || openReviseAfterSave;
+      const res = shouldSync
+        ? syncClassFixturesToSlots(entry)
+        : { entry, createdSlots: [] as TimetableSlot[] };
+      setManagedClasses((prev) => prev.map((c) => (c.id === res.entry.id ? res.entry : c)));
+      showLeagueBanner(`Updated ${entry.title}`, 'promo', entry.tutorName);
+      if (openReviseAfterSave && res.createdSlots.length > 0) {
+        setReviseLoopClassSlot(res.createdSlots[0]);
+      }
+    },
+    [pushUndo, showLeagueBanner, syncClassFixturesToSlots],
+  );
+
+  const handleDeleteManagedClass = useCallback(
+    (entryId: string, removeLinkedSlots: boolean) => {
+      const target = managedClasses.find((c) => c.id === entryId);
+      pushUndo(`Removed class ${target?.title ?? ''}`);
+      if (removeLinkedSlots && target?.linkedSlotIds?.length) {
+        const linkedSet = new Set(target.linkedSlotIds);
+        setSlots((prev) =>
+          prev.filter(
+            (s) =>
+              !linkedSet.has(s.id) &&
+              !(s.sourceClassSlotId && linkedSet.has(s.sourceClassSlotId)),
+          ),
+        );
+        setTasks((prev) =>
+          prev.filter(
+            (t) =>
+              !(t.kind === 'revision-loop' && t.sourceClassSlotId && linkedSet.has(t.sourceClassSlotId)),
+          ),
+        );
+      }
+      setManagedClasses((prev) => prev.filter((c) => c.id !== entryId));
+    },
+    [managedClasses, pushUndo],
+  );
+
+  const handleSyncClassFixtures = useCallback(
+    (entry: ManagedClassEntry) => {
+      pushUndo(`Synced ${entry.title} fixtures`);
+      const res = syncClassFixturesToSlots(entry);
+      setManagedClasses((prev) => prev.map((c) => (c.id === res.entry.id ? res.entry : c)));
+      showLeagueBanner(
+        `Synced ${entry.title}`,
+        'win',
+        `${entry.fixtures.length} weekly block${entry.fixtures.length === 1 ? '' : 's'} updated`,
+      );
+    },
+    [pushUndo, showLeagueBanner, syncClassFixturesToSlots],
+  );
+
+  const handlePlanClassReviseLoop = useCallback(
+    (entry: ManagedClassEntry, fixtureId?: string) => {
+      const desiredId = fixtureId
+        ? `cls-managed-${entry.id}-${fixtureId}`
+        : entry.linkedSlotIds?.[0] ??
+          (entry.fixtures[0] ? `cls-managed-${entry.id}-${entry.fixtures[0].id}` : undefined);
+      const existing = desiredId
+        ? slotsRef.current.find((s) => s.id === desiredId)
+        : undefined;
+      if (existing) {
+        setReviseLoopClassSlot(existing);
+        return;
+      }
+      // Auto-sync the class onto Timetable first so the weekly 4-pass revise loop has its host class slot
+      pushUndo(`Synced ${entry.title} for 4-day revise`);
+      const res = syncClassFixturesToSlots(entry);
+      setManagedClasses((prev) => prev.map((c) => (c.id === res.entry.id ? res.entry : c)));
+      const targetSlot =
+        (desiredId ? res.createdSlots.find((s) => s.id === desiredId) : undefined) ??
+        res.createdSlots[0];
+      if (targetSlot) {
+        setReviseLoopClassSlot(targetSlot);
+      }
+    },
+    [pushUndo, syncClassFixturesToSlots],
+  );
+
+  const ariaSnapshot = useMemo<AriaAppSnapshot>(
+    () => ({
+      slots,
+      tasks,
+      missedItems,
+      papers,
+      goals,
+      dailyLogs,
+      unitCoveredMap,
+      managedClasses,
+      savedTutors,
+      fridayAnchor,
+      fridayOverrides,
+      progression,
+      isDark,
+      manualLockUntil,
+    }),
+    [
+      slots,
+      tasks,
+      missedItems,
+      papers,
+      goals,
+      dailyLogs,
+      unitCoveredMap,
+      managedClasses,
+      savedTutors,
+      fridayAnchor,
+      fridayOverrides,
+      progression,
+      isDark,
+      manualLockUntil,
+    ],
+  );
+
+  const handleAriaExecuteAction = useCallback(
+    (action: AriaAction): string | null => {
+      switch (action.type) {
+        case 'add-slot': {
+          pushUndo(`Aria added ${action.slot.title}`);
+          handleAddSlot(action.slot);
+          showLeagueBanner(`Added ${action.slot.title}`, 'win', action.slot.specificDateISO);
+          return `Added "${action.slot.title}" on ${formatShortDateISO(action.slot.specificDateISO ?? liveTodayISO)} (${formatTime12h(action.slot.startTime)}–${formatTime12h(action.slot.endTime)}).`;
+        }
+        case 'remove-slots-range': {
+          pushUndo(`Cleared ${action.rangeLabel}`);
+          const resolver = { anchor: fridayAnchor, overrides: fridayOverrides };
+          const rangeDates: string[] = [];
+          let cur = action.startDateISO;
+          let guard = 0;
+          while (cur <= action.endDateISO && guard < 14) {
+            guard++;
+            rangeDates.push(cur);
+            cur = addDaysISO(cur, 1);
+          }
+
+          let affected = 0;
+          setSlots((prev) => {
+            const next: TimetableSlot[] = [];
+            for (const s of prev) {
+              if (s.isUnscheduled) {
+                next.push(s);
+                continue;
+              }
+              if (action.subjectFilter && s.subject !== action.subjectFilter) {
+                next.push(s);
+                continue;
+              }
+              const isRecurringClass = s.category === 'class' && !s.specificDateISO;
+              const matchedDates = rangeDates.filter((d) => {
+                const dow = getDayOfWeek(parseISODateLocal(d));
+                return s.specificDateISO
+                  ? s.specificDateISO === d
+                  : s.day === dow && isSlotActiveOnDate(s, resolver, d);
+              });
+              if (matchedDates.length === 0) {
+                next.push(s);
+                continue;
+              }
+              if (isRecurringClass) {
+                if (action.mode === 'skip-classes-too') {
+                  affected += matchedDates.length;
+                  const mergedSkip = Array.from(
+                    new Set([...(s.skippedDates ?? []), ...matchedDates]),
+                  );
+                  next.push({ ...s, skippedDates: mergedSkip });
+                } else {
+                  next.push(s);
+                }
+              } else if (action.mode === 'unschedule-study') {
+                affected += 1;
+                const dur = Math.max(15, s.plannedDurationMins ?? getEffectiveDurationMinutes(s));
+                next.push({
+                  ...s,
+                  isUnscheduled: true,
+                  specificDateISO: undefined,
+                  plannedDurationMins: dur,
+                });
+              } else {
+                // delete-study or skip-classes-too deletes study slots in range
+                affected += 1;
+              }
+            }
+            return next;
+          });
+          showLeagueBanner(`Updated ${action.rangeLabel}`, 'promo');
+          if (action.mode === 'unschedule-study') {
+            return `Moved scheduled study sessions in ${action.rangeLabel} into your Unscheduled Queue (tap Undo anytime to restore).`;
+          }
+          if (action.mode === 'skip-classes-too') {
+            return `Cleared study sessions and skipped weekly classes across ${action.rangeLabel}${affected > 0 ? ` (${affected} entries updated)` : ''}.`;
+          }
+          return `Deleted study sessions in ${action.rangeLabel} (tap Undo anytime to restore).`;
+        }
+        case 'create-series': {
+          pushUndo(`Aria created ${action.task.title}`);
+          handleAddTask(action.task);
+          const total = Math.max(1, action.task.plannedDays ?? 1);
+          const seasons = action.task.seasons ?? [];
+          const pickSeasonId = (dayIdx: number): string | undefined => {
+            if (seasons.length === 0) return undefined;
+            const sIdx = Math.min(seasons.length - 1, Math.floor(((dayIdx - 1) * seasons.length) / total));
+            return seasons[sIdx]?.id;
+          };
+
+          if (action.autoSchedule && action.suggestions.length > 0) {
+            const baseTs = Date.now();
+            const createdSlots: TimetableSlot[] = action.suggestions.map((sug, idx) => {
+              const dayNum = sug.seriesDayIndex ?? idx + 1;
+              const durMins = Math.max(15, getDurationMinutes(sug.startTime, sug.endTime));
+              const seasonId = pickSeasonId(dayNum);
+              return {
+                id: `slot-aria-ser-${baseTs}-${idx}`,
+                day: sug.day,
+                specificDateISO: sug.dateISO ?? liveTodayISO,
+                startTime: sug.startTime,
+                endTime: sug.endTime,
+                category: 'self-study',
+                sessionKind: 'study',
+                subject: action.task.subject,
+                title: `${action.task.title} · Session ${dayNum}`,
+                subtitle: `Session ${dayNum}/${total} · Series`,
+                autoBlock: sug.autoBlock,
+                mode: 'online',
+                travelBeforeMins: 0,
+                travelAfterMins: 0,
+                plannedDurationMins: durMins,
+                linkedTaskId: action.task.id,
+                seasonId,
+                seriesDayIndex: dayNum,
+                seriesOrder: dayNum,
+              };
+            });
+            setSlots((prev) => [...prev, ...createdSlots]);
+            showLeagueBanner(
+              `Created & scheduled ${action.task.title}`,
+              'win',
+              `${createdSlots.length} sessions balanced`,
+            );
+            return `Created "${action.task.title}" and auto-scheduled ${createdSlots.length} balanced sessions${seasons.length > 0 ? ` across ${seasons.length} seasons` : ''}.`;
+          }
+
+          const baseTs = Date.now();
+          const queuedSlots: TimetableSlot[] = Array.from({ length: total }, (_, idx) => {
+            const dayNum = idx + 1;
+            const seasonId = pickSeasonId(dayNum);
+            return {
+              id: `slot-aria-q-${baseTs}-${idx}`,
+              day: 'Mon',
+              startTime: '08:00',
+              endTime: '09:00',
+              category: 'self-study',
+              sessionKind: 'study',
+              subject: action.task.subject,
+              title: `${action.task.title} · Session ${dayNum}`,
+              subtitle: `Session ${dayNum}/${total} · Series`,
+              autoBlock: true,
+              mode: 'online',
+              travelBeforeMins: 0,
+              travelAfterMins: 0,
+              plannedDurationMins: action.task.defaultSessionMins || 60,
+              linkedTaskId: action.task.id,
+              seasonId,
+              seriesDayIndex: dayNum,
+              seriesOrder: dayNum,
+              isUnscheduled: true,
+            };
+          });
+          setSlots((prev) => [...prev, ...queuedSlots]);
+          showLeagueBanner(`Created ${action.task.title}`, 'win', `${total} queued sessions`);
+          return `Created "${action.task.title}" with ${total} unscheduled sessions${seasons.length > 0 ? ` split into ${seasons.length} seasons` : ''}.`;
+        }
+        case 'unschedule-series': {
+          handleUnscheduleSlots(action.slotIds);
+          return `Unscheduled ${action.slotIds.length} remaining sessions in "${action.title}".`;
+        }
+        case 'reschedule-series': {
+          pushUndo(`Rescheduled ${action.task.title}`);
+          handleApproveSuggestedSlotsBatch(action.task, action.suggestions);
+          showLeagueBanner(`Rescheduled ${action.task.title}`, 'win');
+          return `Rescheduled ${action.suggestions.length} sessions for "${action.task.title}" across open gaps.`;
+        }
+        case 'add-missed': {
+          pushUndo(`Logged ${action.item.title}`);
+          handleAddMissed(action.item);
+          return `Logged "${action.item.title}" (${formatDuration(action.item.estimatedMins)}) into Missed Lessons.`;
+        }
+        case 'add-paper': {
+          handleAddPaper(action.paper);
+          return `Saved ${action.paper.paperName} score!`;
+        }
+        case 'toggle-unit': {
+          handleToggleUnitCovered(action.unitId);
+          return `${action.label} marked ${action.covered ? 'Covered' : 'Not Covered'}.`;
+        }
+        case 'add-goal': {
+          handleAddGoal(action.goal);
+          return `Created goal "${action.goal.title}".`;
+        }
+        case 'start-lock': {
+          handleStartManualLock(action.durationMins);
+          return `Focus Lock active for ${formatDuration(action.durationMins)}.`;
+        }
+        case 'navigate': {
+          setAriaOpen(false);
+          if (action.tab) handleSelectTab(action.tab);
+          if (action.overlay === 'goals') handleOpenGoals();
+          if (action.overlay === 'blocker') handleOpenBlocker();
+          if (action.overlay === 'auto-plan') handleOpenAutoPlanDay();
+          if (action.overlay === 'bounce-back') setBounceBackOpen(true);
+          if (action.overlay === 'countdown') handleOpenExamCountdown();
+          if (action.overlay === 'leaderboard') handleOpenLeaderboard();
+          if (action.overlay === 'appearance') handleOpenAppearance();
+          if (action.overlay === 'weekly-focus') handleOpenWeeklyFocusSuggest();
+          return null;
+        }
+        case 'set-theme': {
+          setIsDark(action.dark);
+          return `Switched to ${action.dark ? 'Dark' : 'Light'} Mode.`;
+        }
+        case 'undo': {
+          if (undoStack.length === 0) return 'Nothing left to undo right now.';
+          handleUndo();
+          return 'Reverted your last change.';
+        }
+        case 'export-backup': {
+          const json = handleExportBackupJson();
+          const blob = new Blob([json], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `this-week-backup-${liveTodayISO}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          return 'Downloaded your full offline backup JSON.';
+        }
+        case 'smart-gap-filler': {
+          const res = handleRunSmartGapFiller();
+          return res.message;
+        }
+        case 'focus-series': {
+          setAriaOpen(false);
+          openPlannerTask(action.taskId);
+          return null;
+        }
+        default:
+          return null;
+      }
+    },
+    [
+      fridayAnchor,
+      fridayOverrides,
+      handleAddGoal,
+      handleAddMissed,
+      handleAddPaper,
+      handleAddSlot,
+      handleAddTask,
+      handleApproveSuggestedSlotsBatch,
+      handleExportBackupJson,
+      handleOpenAppearance,
+      handleOpenAutoPlanDay,
+      handleOpenBlocker,
+      handleOpenExamCountdown,
+      handleOpenGoals,
+      handleOpenLeaderboard,
+      handleOpenWeeklyFocusSuggest,
+      handleRunSmartGapFiller,
+      handleSelectTab,
+      handleStartManualLock,
+      handleToggleUnitCovered,
+      handleUndo,
+      handleUnscheduleSlots,
+      liveTodayISO,
+      openPlannerTask,
+      pushUndo,
+      showLeagueBanner,
+      undoStack.length,
+    ],
+  );
+
   const liveFocusSession = useMemo(
     () => (liveFocusSlotId ? slots.find((s) => s.id === liveFocusSlotId) ?? null : null),
     [liveFocusSlotId, slots],
@@ -5659,6 +6175,7 @@ export default function App() {
               onUpdateSlot={handleUpdateSlot}
               onDeleteSlot={handleDeleteSlot}
               onUnscheduleSlot={handleUnscheduleSlot}
+              onUnscheduleSlots={handleUnscheduleSlots}
               onLinkSlotToSeries={handleLinkSlotToSeries}
               onApproveSuggestedSlot={handleApproveSuggestedSlot}
               onApproveSuggestedSlotsBatch={handleApproveSuggestedSlotsBatch}
@@ -5676,6 +6193,15 @@ export default function App() {
               onPushUndo={pushUndo}
               onStartFocusSession={handleStartFocusSession}
               onCreateWrapUpRescueSeries={handleCreateWrapUpRescueSeries}
+              managedClasses={managedClasses}
+              savedTutors={savedTutors}
+              onAddManagedClass={handleAddManagedClass}
+              onUpdateManagedClass={handleUpdateManagedClass}
+              onDeleteManagedClass={handleDeleteManagedClass}
+              onSyncClassFixtures={handleSyncClassFixtures}
+              onPlanClassReviseLoop={handlePlanClassReviseLoop}
+              onAddSavedTutor={handleAddSavedTutor}
+              onDeleteSavedTutor={handleDeleteSavedTutor}
             />
           )}
 
@@ -6127,6 +6653,28 @@ export default function App() {
           fridayAnchor={fridayAnchor}
           fridayOverrides={fridayOverrides}
           hidden={Boolean(liveFocusSlotId)}
+        />
+
+        <AriaAssistantSheet
+          open={ariaOpen}
+          onOpen={() => setAriaOpen(true)}
+          onClose={() => setAriaOpen(false)}
+          snapshot={ariaSnapshot}
+          onExecuteAction={handleAriaExecuteAction}
+          hideLauncher={
+            isTimetableDragging ||
+            Boolean(liveFocusSlotId) ||
+            examCountdownOpen ||
+            blockerModalOpen ||
+            appearanceOpen ||
+            abilitiesOpen ||
+            leaderboardOpen ||
+            goalsOpen ||
+            autoPlanOpen ||
+            bounceBackOpen ||
+            weeklyFocusSuggestOpen ||
+            Boolean(slotPickerState)
+          }
         />
 
         {undoToastLabel && undoStack.length > 0 && (

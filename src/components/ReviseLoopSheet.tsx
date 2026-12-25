@@ -1,5 +1,5 @@
-import { Check, Clock, Lock, RefreshCw, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Check, Clock, Lock, Plus, RefreshCw, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import { DAYS_ORDER, SUBJECT_META } from '../data/previewData';
 import {
   DayOfWeek,
@@ -30,10 +30,12 @@ interface ReviseLoopSheetProps {
   fridayOverrides?: FridayWeekOverrides;
   onApproveLoop: (
     classSlot: TimetableSlot,
-    stages: Record<RevisionStage, SlotSuggestion>,
+    stages: Partial<Record<RevisionStage, SlotSuggestion>>,
   ) => void;
   onClose: () => void;
 }
+
+const ALL_STAGES: RevisionStage[] = ['r1', 'r2', 'r3', 'r4'];
 
 const STAGE_META: Record<
   RevisionStage,
@@ -79,6 +81,7 @@ export function ReviseLoopSheet({
     r3: 40,
     r4: 40,
   });
+  const [includedStages, setIncludedStages] = useState<RevisionStage[]>(ALL_STAGES);
   const [drafts, setDrafts] = useState<Record<RevisionStage, SlotSuggestion> | null>(null);
   const [clockStage, setClockStage] = useState<RevisionStage | null>(null);
 
@@ -103,6 +106,18 @@ export function ReviseLoopSheet({
 
   useEffect(() => {
     if (!open || !classSlot) return;
+    const existingStages = Array.from(
+      new Set(
+        allSlots
+          .filter(
+            (s) =>
+              s.sourceClassSlotId === classSlot.id &&
+              Boolean(s.revisionStage),
+          )
+          .map((s) => s.revisionStage!)
+      ),
+    ).sort((a, b) => ALL_STAGES.indexOf(a) - ALL_STAGES.indexOf(b));
+
     const defaults: Record<RevisionStage, number> = {
       r1: 40,
       r2: 40,
@@ -110,6 +125,7 @@ export function ReviseLoopSheet({
       r4: 40,
     };
     setDurations(defaults);
+    setIncludedStages(existingStages.length > 0 ? existingStages : ALL_STAGES);
     recompute(classSlot, defaults);
   }, [open, classSlot]);
 
@@ -178,9 +194,39 @@ export function ReviseLoopSheet({
     });
   };
 
+  const handleRemoveStage = (stage: RevisionStage) => {
+    if (includedStages.length <= 1) return;
+    haptics.tick();
+    setIncludedStages((prev) => prev.filter((s) => s !== stage));
+  };
+
+  const handleRestoreStage = (stage: RevisionStage) => {
+    haptics.tick();
+    setIncludedStages((prev) =>
+      prev.includes(stage)
+        ? prev
+        : [...prev, stage].sort((a, b) => ALL_STAGES.indexOf(a) - ALL_STAGES.indexOf(b)),
+    );
+  };
+
+  const removedStages = useMemo(
+    () => ALL_STAGES.filter((st) => !includedStages.includes(st)),
+    [includedStages],
+  );
+
   const isVisible = Boolean(open && classSlot && drafts);
   const subj = classSlot ? SUBJECT_META[classSlot.subject] : null;
-  const stages: RevisionStage[] = ['r1', 'r2', 'r3', 'r4'];
+  const activeCount = includedStages.length;
+
+  const handleConfirm = () => {
+    if (!classSlot || !drafts) return;
+    const selectedMap: Partial<Record<RevisionStage, SlotSuggestion>> = {};
+    for (const st of includedStages) {
+      selectedMap[st] = drafts[st];
+    }
+    haptics.success();
+    onApproveLoop(classSlot, selectedMap);
+  };
 
   return (
     <>
@@ -202,14 +248,11 @@ export function ReviseLoopSheet({
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  haptics.success();
-                  onApproveLoop(classSlot, drafts);
-                }}
-                className="tactile-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full bg-blue-600 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 dark:bg-blue-500"
+                onClick={handleConfirm}
+                className="tactile-press inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-b from-cyan-400 via-blue-500 to-blue-700 text-sm font-semibold text-white shadow-lg shadow-blue-600/25"
               >
                 <Check className="h-4 w-4" />
-                <span>Activate 4-Pass Cadence</span>
+                <span>Activate {activeCount}-Day Cadence</span>
               </button>
             </div>
           )
@@ -221,13 +264,13 @@ export function ReviseLoopSheet({
               <div className="min-w-0">
                 <p className="text-xs font-medium text-[#0B234A]/70 dark:text-sky-200/75">
                   <span className={`font-semibold ${subj.text}`}>{subj.name}</span> · {classSlot.day}{' '}
-                  {formatTime12h(classSlot.startTime)} · +0 · +1 · +4 · +6d
+                  {formatTime12h(classSlot.startTime)}
                 </p>
-                <h2 className="mt-0.5 truncate text-lg font-semibold">
-                  1-Week Recall Cadence
+                <h2 className="mt-0.5 truncate font-brand text-lg font-bold">
+                  {activeCount}-Day Recall Cadence
                 </h2>
                 <p className="text-[11px] text-[#0B234A]/65 dark:text-sky-200/70">
-                  4 sessions for this week · closes after 7d &amp; auto-revives weekly
+                  {activeCount} session{activeCount === 1 ? '' : 's'} this week · remove any day you don&apos;t need · revives weekly
                 </p>
               </div>
 
@@ -239,6 +282,7 @@ export function ReviseLoopSheet({
                     recompute(classSlot, durations);
                   }}
                   aria-label="Regenerate cadence"
+                  title="Auto-suggest new open times"
                   className="ios-glass-control tactile-press inline-flex h-10 w-10 items-center justify-center rounded-full text-[#07142B] dark:text-white"
                 >
                   <RefreshCw className="h-4 w-4" />
@@ -255,13 +299,14 @@ export function ReviseLoopSheet({
             </div>
 
             <div className="mt-4 space-y-2.5">
-              {stages.map((stage) => {
+              {includedStages.map((stage) => {
                 const info = STAGE_META[stage];
                 const item = drafts[stage];
+                const canRemove = includedStages.length > 1;
                 return (
                   <div
                     key={stage}
-                    className="ios-glass-tile rounded-[22px] p-3.5"
+                    className="rounded-[26px] bg-white/55 p-3.5 shadow-[0_6px_18px_rgba(14,48,122,0.06)] dark:bg-white/[0.06]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -278,21 +323,35 @@ export function ReviseLoopSheet({
                         </p>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          haptics.tick();
-                          updateStageField(stage, 'autoBlock', !item.autoBlock);
-                        }}
-                        className={`tactile-press inline-flex min-h-[32px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap shrink-0 ${
-                          item.autoBlock
-                            ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200'
-                            : 'bg-blue-500/10 text-[#0B234A]/75 dark:text-sky-200/75'
-                        }`}
-                      >
-                        <Lock className="h-3 w-3" />
-                        <span>{item.autoBlock ? 'Lock' : 'Open'}</span>
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            haptics.tick();
+                            updateStageField(stage, 'autoBlock', !item.autoBlock);
+                          }}
+                          className={`tactile-press inline-flex min-h-[30px] items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold whitespace-nowrap ${
+                            item.autoBlock
+                              ? 'bg-emerald-500/20 text-emerald-800 dark:text-emerald-200'
+                              : 'bg-blue-500/12 text-[#0B234A]/75 dark:text-sky-200/75'
+                          }`}
+                        >
+                          <Lock className="h-3 w-3" />
+                          <span>{item.autoBlock ? 'Lock' : 'Open'}</span>
+                        </button>
+
+                        {canRemove && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveStage(stage)}
+                            aria-label={`Remove ${info.title}`}
+                            title={`Remove ${info.title}`}
+                            className="tactile-press inline-flex h-[30px] w-[30px] items-center justify-center rounded-full bg-rose-500/12 text-rose-600 transition hover:bg-rose-500/22 dark:text-rose-300"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -302,7 +361,7 @@ export function ReviseLoopSheet({
                           haptics.tick();
                           updateStageDay(stage, e.target.value as DayOfWeek);
                         }}
-                        className="ios-glass-control min-h-[38px] rounded-full px-3 text-xs font-semibold text-[#07142B] focus:outline-none dark:text-white"
+                        className="ios-glass-control min-h-[38px] rounded-full px-3.5 text-xs font-semibold text-[#07142B] focus:outline-none dark:text-white"
                       >
                         {DAYS_ORDER.map((d) => (
                           <option
@@ -355,6 +414,33 @@ export function ReviseLoopSheet({
                   </div>
                 );
               })}
+
+              {/* Removed days quick restore bar */}
+              {removedStages.length > 0 && (
+                <div className="pt-1">
+                  <p className="mb-1.5 text-[10.5px] font-semibold text-[#0B234A]/60 dark:text-sky-200/65">
+                    Removed days (tap to add back):
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {removedStages.map((st) => {
+                      const info = STAGE_META[st];
+                      return (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => handleRestoreStage(st)}
+                          className="tactile-press inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-white/50 px-3 text-[11px] font-semibold text-[#07142B] shadow-sm transition hover:bg-white/75 dark:bg-white/10 dark:text-sky-100"
+                        >
+                          <Plus className="h-3 w-3 text-blue-600 dark:text-cyan-300" />
+                          <span>
+                            {info.badge} · {info.title} ({info.dayTag})
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </>
         )}

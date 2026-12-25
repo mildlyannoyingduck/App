@@ -97,6 +97,7 @@ export interface SmartSlotPickerPayload {
   minStartTimeOnMinDate?: string;
   maxDateISO?: string;
   siblingDateBoundsByOrder?: Record<number, { minDateISO?: string; maxDateISO?: string }>;
+  ignoreSlotIds?: string[];
 }
 
 interface SmartSlotPickerSheetProps {
@@ -179,7 +180,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     setMode(startMode);
     setTimePref('any');
     setPreferredTimeWindows([]);
-    setHorizonMode(initCount >= 4 ? 'auto-span' : initCount >= 2 ? 'span-2w' : 'this-week');
+    setHorizonMode(initCount >= 3 ? 'auto-span' : initCount >= 2 ? 'span-2w' : 'this-week');
     setFrequencyMode('auto');
     setMaxPerDayLimit(0);
     setPickedIdx(0);
@@ -233,15 +234,22 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     return span;
   }, [horizonMode, frequencyMode, sessionCount, excludedDays.length, target?.deadlineISO, todayISO]);
 
+  const effectiveSlots = useMemo(() => {
+    const ignore = target?.ignoreSlotIds;
+    if (!ignore || ignore.length === 0) return slots;
+    const ignoreSet = new Set(ignore);
+    return slots.filter((s) => !ignoreSet.has(s.id));
+  }, [slots, target?.ignoreSlotIds]);
+
   const weekHeatmap = useMemo(() => {
     if (!open) return [];
     return getWeekConflictHeatmap({
-      slots,
+      slots: effectiveSlots,
       fridayAnchor,
       fridayOverrides,
       scanWeekOffset: resolvedScanWeekOffset,
     });
-  }, [open, slots, fridayAnchor, fridayOverrides, resolvedScanWeekOffset]);
+  }, [open, effectiveSlots, fridayAnchor, fridayOverrides, resolvedScanWeekOffset]);
 
   const suggestions = useMemo(() => {
     if (!open || !target) return [];
@@ -252,7 +260,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
       fridayOverrides,
     );
     const list = suggestSlotsForTask({
-      slots,
+      slots: effectiveSlots,
       subject: target.subject,
       durationMins: durMins,
       timePreference: timePref,
@@ -283,7 +291,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     todayISO,
     fridayAnchor,
     fridayOverrides,
-    slots,
+    effectiveSlots,
     durMins,
     timePref,
     preferredTimeWindows,
@@ -334,7 +342,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     // Keep locked slots intact as extra busy obstacles while computing remaining days
     const unlockedIndices = effectiveBatchDayIndices.filter((idx) => !lockedByDayIdx[idx]);
     const virtualBusySlots: TimetableSlot[] = [
-      ...slots,
+      ...effectiveSlots,
       ...Object.entries(lockedByDayIdx).map(([idxStr, lockedSug]) => ({
         id: `locked-virtual-${idxStr}`,
         day: lockedSug.day,
@@ -449,7 +457,7 @@ export const SmartSlotPickerSheet = memo(function SmartSlotPickerSheet({
     todayISO,
     fridayAnchor,
     fridayOverrides,
-    slots,
+    effectiveSlots,
     durMins,
     timePref,
     preferredTimeWindows,

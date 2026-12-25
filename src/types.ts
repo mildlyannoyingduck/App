@@ -722,3 +722,25 @@ export interface StudyGoal {
   createdAtISO: string;
   archived?: boolean;
 }
+
+export interface ClassFixture {
+  id: string;
+  day: DayOfWeek;
+  startTime: string; // HH:MM (24h)
+  endTime: string;   // HH:MM (24h)
+  mode: ClassMode;
+  travelBeforeMins?: number;
+  travelAfterMins?: number;
+}
+
+export interface ManagedClassEntry {
+  id: string;
+  classPresetId: string;
+  title: string;
+  subject: SubjectId;
+  tutorName: string;
+  fixtures: ClassFixture[];
+  autoBlock?: boolean;
+  linkedSlotIds?: string[];
+  createdAtISO: string;
+}

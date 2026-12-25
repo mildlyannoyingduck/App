@@ -5,6 +5,8 @@ import {
   ArrowUp,
   Award,
   BookmarkPlus,
+  CalendarClock,
+  CalendarOff,
   CalendarPlus,
   Check,
   ChevronDown,
@@ -163,6 +165,7 @@ interface UnitPlanOverlayProps {
   onAddSlot?: (slot: TimetableSlot) => void;
   onUpdateSlot?: (slot: TimetableSlot) => void;
   onUnscheduleSlot?: (slotId: string) => void;
+  onUnscheduleSlots?: (slotIds: string[]) => void;
   onLinkSlotToSeries?: (slotId: string, seriesId: string | null) => void;
   onSuggestSlot: (task: StudyTask, seriesOrder?: number, targetSession?: TimetableSlot) => void;
   onManualSlot?: (
@@ -172,6 +175,11 @@ interface UnitPlanOverlayProps {
     prefillDateISO?: string,
   ) => void;
   onSuggestAllOpenDays?: (task: StudyTask, openSessionOrders: number[]) => void;
+  onRescheduleAllSessions?: (
+    task: StudyTask,
+    sessionOrders: number[],
+    ignoreSlotIds: string[],
+  ) => void;
   onToggleLinkedSlotComplete: (slot: TimetableSlot) => void;
   onOpenPartialModal: (slot: TimetableSlot, currentLoggedMins: number) => void;
   onDeleteLinkedSlot: (slotId: string) => void;
@@ -306,10 +314,12 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
   onAddSlot,
   onUpdateSlot,
   onUnscheduleSlot,
+  onUnscheduleSlots,
   onLinkSlotToSeries,
   onSuggestSlot,
   onManualSlot,
   onSuggestAllOpenDays,
+  onRescheduleAllSessions,
   onToggleLinkedSlotComplete,
   onOpenPartialModal,
   onDeleteLinkedSlot,
@@ -327,6 +337,7 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
   const [sessionsViewMode, setSessionsViewMode] = useState<'list' | 'calendar'>('list');
   const [flashSubId, setFlashSubId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmUnscheduleAll, setConfirmUnscheduleAll] = useState(false);
   const [linkPickerOpen, setLinkPickerOpen] = useState(false);
   const [linkSearch, setLinkSearch] = useState('');
 
@@ -508,6 +519,11 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
     const unscheduledSessionOrders = sessions
       .filter((s) => s.isQueued && !s.isDone)
       .map((s) => s.orderNum);
+    const unfinishedSessions = sessions.filter((s) => !s.isDone);
+    const unfinishedSessionOrders = unfinishedSessions.map((s) => s.orderNum);
+    const scheduledUnfinishedSlotIds = unfinishedSessions
+      .filter((s) => !s.isQueued)
+      .map((s) => s.slot.id);
 
     const taskChecklist = task.checklist ?? [];
     const sessionDoneSub = sessions.reduce((acc, s) => acc + s.doneCount, 0);
@@ -594,6 +610,8 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
       totalSessions,
       completedSessionsCount,
       unscheduledSessionOrders,
+      unfinishedSessionOrders,
+      scheduledUnfinishedSlotIds,
       doneSub,
       totalSub,
       overallPct,
@@ -2041,8 +2059,83 @@ export const UnitPlanOverlay = memo(function UnitPlanOverlay({
                       <span>Auto-Fit {computed.unscheduledSessionOrders.length} Queued</span>
                     </button>
                   )}
+
+                {task.status === 'active' &&
+                  onRescheduleAllSessions &&
+                  computed.scheduledUnfinishedSlotIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setConfirmUnscheduleAll(false);
+                        onRescheduleAllSessions(
+                          task,
+                          computed.unfinishedSessionOrders,
+                          computed.scheduledUnfinishedSlotIds,
+                        );
+                      }}
+                      className="ios-glass-control tactile-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-sky-700 dark:text-cyan-200 whitespace-nowrap"
+                    >
+                      <CalendarClock className="h-3.5 w-3.5" />
+                      <span>Reschedule</span>
+                    </button>
+                  )}
+
+                {task.status === 'active' &&
+                  (onUnscheduleSlots || onUnscheduleSlot) &&
+                  computed.scheduledUnfinishedSlotIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.tap();
+                        setConfirmUnscheduleAll((v) => !v);
+                      }}
+                      className="ios-glass-control tactile-press inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap"
+                    >
+                      <CalendarOff className="h-3.5 w-3.5" />
+                      <span>Unschedule All</span>
+                    </button>
+                  )}
               </div>
             </div>
+
+            {confirmUnscheduleAll && computed.scheduledUnfinishedSlotIds.length > 0 && (
+              <div className="ios-glass-strong animate-panel-in flex flex-wrap items-center justify-between gap-2.5 rounded-[22px] border border-amber-500/35 px-4 py-3">
+                <p className="text-xs font-semibold text-[#07142B] dark:text-amber-100">
+                  Move all {computed.scheduledUnfinishedSlotIds.length} scheduled session
+                  {computed.scheduledUnfinishedSlotIds.length === 1 ? '' : 's'} back to the queue?
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tick();
+                      setConfirmUnscheduleAll(false);
+                    }}
+                    className="ios-glass-control tactile-press min-h-[34px] rounded-full px-3.5 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.tap();
+                      const ids = computed.scheduledUnfinishedSlotIds;
+                      setConfirmUnscheduleAll(false);
+                      if (onUnscheduleSlots) {
+                        onUnscheduleSlots(ids);
+                      } else if (onUnscheduleSlot) {
+                        onPushUndo?.(`Unscheduled ${ids.length} sessions`);
+                        ids.forEach((id) => onUnscheduleSlot(id));
+                      }
+                    }}
+                    className="tactile-press min-h-[34px] rounded-full bg-amber-500 px-3.5 text-xs font-bold text-white shadow-sm hover:bg-amber-600"
+                  >
+                    Unschedule {computed.scheduledUnfinishedSlotIds.length}
+                  </button>
+                </div>
+              </div>
+            )}
 
             {sessionsViewMode === 'calendar' ? (
               <SeriesCalendarCard
